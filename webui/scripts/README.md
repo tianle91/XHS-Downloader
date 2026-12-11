@@ -27,9 +27,9 @@ collects all of those in one go so you can batch-download them.
 From this folder:
 
 ```bash
-./apple_notes_xhslinks.sh                 # print the links to the terminal
-./apple_notes_xhslinks.sh | pbcopy        # copy them straight to the clipboard
-./apple_notes_xhslinks.sh > links.txt     # save them to a file
+./webui/scripts/apple_notes_xhslinks.sh                 # print the links to the terminal
+./webui/scripts/apple_notes_xhslinks.sh | pbcopy        # copy them straight to the clipboard
+./webui/scripts/apple_notes_xhslinks.sh > links.txt     # save them to a file
 ```
 
 The **first run** shows a macOS prompt — *"Terminal wants access to control
