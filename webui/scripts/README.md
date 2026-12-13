@@ -1,6 +1,27 @@
 # webui/scripts
 
-Small helper scripts for feeding links into the [batch Web UI](../README.md).
+Helpers for the [batch Web UI](../README.md).
+
+## `extract_cookies.py`
+
+From the repository root, preview cookie names or copy the formatted string
+for **Advanced → Cookie** on macOS. Requires Python 3.9+.
+
+```sh
+python3 webui/scripts/extract_cookies.py
+python3 webui/scripts/extract_cookies.py --copy
+python3 webui/scripts/extract_cookies.py /path/to/cookies.txt --site xiaohongshu.com --copy
+```
+
+Defaults to `~/Downloads/cookies.txt` (Netscape format) and `rednote.com`.
+Each run reads one export and includes unexpired root-path cookies for the
+selected domain and its www host, including session and HttpOnly cookies.
+Identical duplicates collapse. Conflicting values stop extraction.
+The downloader has no fixed list of required cookie names.
+
+Use `--stdout` to emit the sensitive string for piping to another clipboard
+utility. Keep it private. The Web UI saves it in browser storage and the
+engine applies it across its supported domains.
 
 ## `apple_notes_xhslinks.sh`
 
