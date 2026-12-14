@@ -39,6 +39,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from source import XHS
+from .cookies import parse_cookies_txt
 
 # --------------------------------------------------------------------------- #
 # Paths / constants
@@ -208,6 +209,7 @@ class BatchOptions(BaseModel):
 
     # Network / auth
     cookie: str = ""
+    cookies_txt: str = Field(default="", repr=False, exclude=True)
     proxy: str = ""
 
     # Re-download a link even if its folder already holds files.
@@ -275,7 +277,7 @@ class BatchOptions(BaseModel):
             # Follow curl_cffi's current Chrome profile. The engine's pinned
             # chrome146 profile can redirect otherwise valid notes to CAPTCHA.
             "impersonate": "chrome",
-            "cookie": self.cookie.strip(),
+            "cookie": "" if self.cookies_txt else self.cookie.strip(),
             "proxy": self.proxy.strip() or None,
             # Web-UI specific: never skip based on the shared history DB (this
             # UI skips on the presence of a link's folder instead) and never
@@ -414,6 +416,13 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
         try:
             DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
             async with XHS(**options.engine_kwargs(work_path)) as xhs:
+                if options.cookies_txt:
+                    # The request session is also used to resolve short links.
+                    # Replace its jar so no pasted-cookie values leak across sites.
+                    xhs.manager.request_client.cookies.clear()
+                    xhs.manager.request_client.cookies.update(
+                        parse_cookies_txt(options.cookies_txt)
+                    )
                 xhs.print.func = _LogCapture(job)
                 # Neither of these is an XHS(...) parameter, so both are applied
                 # to the live instance. ``time_format`` drives the date fields;
@@ -570,6 +579,19 @@ def _cleanup_expired() -> None:
 app = FastAPI(title="XHS-Downloader Web UI", docs_url=None, redoc_url=None)
 
 
+class CookieImport(BaseModel):
+    content: str = Field(repr=False)
+
+
+@app.post("/api/cookies/validate")
+async def validate_cookies(upload: CookieImport) -> dict:
+    try:
+        jar = parse_cookies_txt(upload.content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return {"count": len(jar)}
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
     return HTMLResponse(INDEX_HTML.read_text(encoding="utf-8"))
@@ -590,6 +612,13 @@ async def fields() -> JSONResponse:
 
 @app.post("/api/jobs")
 async def create_job(options: BatchOptions) -> JSONResponse:
+    if options.cookies_txt:
+        try:
+            parse_cookies_txt(options.cookies_txt)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        # An uploaded file takes precedence over the manual Cookie field.
+        options.cookie = ""
     if not options.links.strip():
         raise HTTPException(status_code=400, detail="Please provide at least one link.")
     job = Job(id=uuid4().hex)

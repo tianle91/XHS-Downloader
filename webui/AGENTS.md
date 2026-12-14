@@ -135,6 +135,7 @@ are serialised with an `asyncio` lock.
 | ------ | --------------------------- | ------------------------------------ |
 | `GET`  | `/`                         | The web UI                           |
 | `GET`  | `/api/fields`               | Field ids, date formats, download dir |
+| `POST` | `/api/cookies/validate`     | Validate a Netscape export; return matching cookie count |
 | `POST` | `/api/jobs`                 | Start a batch job → `{job_id}`       |
 | `GET`  | `/api/jobs/{id}`            | Job status / progress / logs         |
 
@@ -157,8 +158,10 @@ keyword arguments. Standard library only, no extra dependencies.
 build step and no Node dependency; rather than add one, it extracts the inline
 `<script>` from `index.html` and runs *that real code* against a hand-written
 DOM stub under JavaScriptCore (`osascript -l JavaScript`, macOS only). It boots
-the page four times — fresh, reopened with saved settings, seeded with stale
-settings from an older build, and with a job that finished with failures.
+the page five times — fresh, reopened with saved settings, seeded with stale
+settings from an older build, with a job that finished with failures, and with
+imported cookies. If Node is available, it also checks asynchronous file uploads
+and stale responses after removal.
 
 Because the DOM is stubbed, it checks behaviour (state, wiring, persistence),
 never rendering. If you change an element `id` in `index.html`, add it to the

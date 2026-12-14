@@ -7,8 +7,9 @@ runs *the real code* against a hand-written DOM stub under JavaScriptCore, via
 standalone script and not a unittest module -- ``unittest discover`` must not
 pick it up and fail the suite on Linux or CI.
 
-It boots the page four times: fresh, reopened with saved settings, seeded with
-stale settings from an older build, and with a job that finished with failures.
+It boots the page five times: fresh, reopened with saved settings, seeded with
+stale settings, with a finished job, and with imported cookies. When Node is
+available it also checks asynchronous file reads and upload responses.
 
 Run from the repository root::
 
@@ -20,6 +21,7 @@ behaviour (state, wiring, persistence), never rendering.
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,7 +74,8 @@ for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","st
                   "video_download","live_download","cookie","proxy","progressCard",
                   "resultBanner","log","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
-                  "failedBox","failedCount","failedList","retryBtn"]) DOM[id] = new El(id);
+                  "failedBox","failedCount","failedList","retryBtn",
+                  "cookieFile","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
 DOM.image_format.value = "JPEG";
@@ -89,7 +92,7 @@ const localStorage = {
 };
 const document = { getElementById: (id) => DOM[id], createElement: (t) => new El("__" + t) };
 const location = { reload: () => { _store.__reloaded = "1"; } };
-const window = {}; const alert = () => {}; const fetch = () => {};
+const window = {}; const alert = () => {}; let fetch = () => {};
 const setInterval = () => {}; const clearInterval = () => {};
 """
 
@@ -217,6 +220,65 @@ return JSON.stringify({ log: out });
 """
 
 
+RUN5 = """
+DOM.cookie.value = "a1=manual";
+setCookieFile("exported-cookie-content", 3);
+check("imported cookies sent to jobs", collectOptions().cookies_txt === "exported-cookie-content");
+check("file overrides manual cookie", collectOptions().cookie === "");
+check("manual field disabled while file is active", DOM.cookie.disabled);
+check("remove enabled for active file", !DOM.removeCookiesBtn.disabled);
+check("active cookie count shown", DOM.cookieFileStatus.textContent.includes("3"));
+saveSettings();
+const saved = JSON.parse(localStorage.getItem(KEY));
+check("uploaded file is not persisted", !("cookies_txt" in saved));
+check("manual cookie preserved separately", saved.cookie === "a1=manual");
+importingCookies = true;
+syncStartBtn();
+check("cannot start or retry while import is pending", DOM.startBtn.disabled && DOM.retryBtn.disabled);
+removeCookieFile();
+check("remove discards file contents", !("cookies_txt" in collectOptions()));
+check("remove restores manual cookie", collectOptions().cookie === "a1=manual" && !DOM.cookie.disabled);
+check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies.txt loaded.");
+check("remove restores start button", !DOM.startBtn.disabled);
+return JSON.stringify({ log: out });
+"""
+
+
+RUN6 = """
+const pick = (content, size = content.length) => {
+  DOM.cookieFile.files = [{ size, text: async () => content }];
+};
+fetch = async () => ({ ok: true, json: async () => ({ count: 2 }) });
+pick("first-export");
+await importCookieFile();
+check("file is read and validated before activation", collectOptions().cookies_txt === "first-export");
+check("upload finishes and start is enabled", !importingCookies && !DOM.startBtn.disabled);
+check("file input resets for reimport", DOM.cookieFile.value === "");
+fetch = async () => ({ ok: false, json: async () => ({ detail: "Invalid cookie file" }) });
+pick("bad-export");
+await importCookieFile();
+check("invalid replacement retains previous cookies", collectOptions().cookies_txt === "first-export");
+check("invalid replacement explains active state", DOM.cookieFileStatus.textContent.includes("Previous cookies remain active"));
+let requests = 0;
+fetch = async () => { requests++; throw new Error("Should not upload"); };
+pick("oversized", 1024 * 1024 + 1);
+await importCookieFile();
+check("oversized file rejected before upload", requests === 0 && DOM.cookieFileStatus.textContent.includes("1 MiB"));
+let complete;
+fetch = () => new Promise((resolve) => { complete = resolve; });
+pick("pending-export");
+const pending = importCookieFile();
+await Promise.resolve();
+check("start disabled during validation", DOM.startBtn.disabled);
+removeCookieFile();
+complete({ ok: true, json: async () => ({ count: 1 }) });
+await pending;
+check("late response cannot restore removed cookies", !("cookies_txt" in collectOptions()));
+check("start restored after pending import removed", !DOM.startBtn.disabled);
+return JSON.stringify({ log: out });
+"""
+
+
 def run(tests: str, seed: dict) -> dict:
     # JXA reserves a global `$`, so run the page script inside a function scope.
     js = "(function(){\n" + PRELUDE.replace("__SEED__", json.dumps(seed)) + script + tests + "\n})()"
@@ -251,6 +313,19 @@ stale = json.dumps({"name_fields": ["title", "no_such_field"], "date_format": "%
                     "proxy": 42, "image_format": "GIF"})
 boot("boot 3: storage holds stale/corrupt values from an older build", RUN3, {KEY: stale})
 boot("boot 4: failed links, retry and skip reporting", RUN4, {})
+boot("boot 5: cookie import, removal and persistence", RUN5, {})
+
+# Optional Node check for async file reads/fetches; the JXA runner above checks
+# synchronous page behavior without requiring Node.
+if shutil.which("node"):
+    js = "(async function(){\n" + PRELUDE.replace("__SEED__", "{}") + script + RUN6 + "\n})().then(console.log)"
+    result = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit(f"Async JS error:\n{result.stderr}")
+    outcome = json.loads(result.stdout)
+    print("--- async cookie upload")
+    print("\n".join(outcome["log"]))
+    results.extend(outcome["log"])
 
 failures = [line for line in results if line.startswith("FAIL")]
 print(f"{len(results) - len(failures)} passed, {len(failures)} failed")
