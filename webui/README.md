@@ -45,10 +45,14 @@ Building on it? See [`AGENTS.md`](AGENTS.md).
 - **Extras** — write the publish date to file mtimes, and optionally include a
   `metadata.json` describing the work.
 - **Advanced** — optional Cookie (for restricted / higher-resolution content)
-  and proxy.
+  and proxy. Import a Netscape-format **cookies.txt** browser export, replace
+  it with another file, or remove it. Imported cookies retain their domain and
+  path and take precedence over a pasted Cookie.
 - **Remembered settings** — every option above is saved in your browser and
   restored next time. The pasted links are not (their `xsec_token` goes stale).
   *Reset to defaults* in the page footer clears them.
+  Uploaded cookie files stay in memory for the open page and are not restored
+  after a reload.
 - **Live progress** — per-work progress bar, saved/skipped/failed counts and a
   live log.
 
@@ -69,6 +73,25 @@ Then open <http://127.0.0.1:5557>.
 > **That's the only command you need.** The Web UI runs the `XHS` engine
 > **in-process**, so you do **not** have to start `uv run python main.py api`
 > (the `:5556` REST server) or any other mode first.
+
+## Importing cookies.txt
+
+1. Open XiaoHongShu / RedNote in your browser and export its cookies in
+   **Netscape cookies.txt format** using a cookie export extension.
+2. Open **Advanced (Cookie & proxy)** and choose the file under
+   **Upload cookies.txt** (up to 1 MiB).
+3. Wait for **Cookies active**, then start a download or retry failed links.
+
+Choose another file to replace the active cookies, or click **Remove cookies**
+to return to the pasted Cookie field. Reloading the page also clears the
+imported file. Cookies already submitted with a running job remain in use
+until that job ends.
+
+Only unexpired cookies for the engine's XiaoHongShu / RedNote and short-link
+domains are used. The raw file is sent to your local Web UI server for
+validation and with each submitted job; it is not written to disk or saved in
+browser storage. Cookie values are not shown in import status or job logs.
+If cookies expire, export a fresh file and import it again.
 
 ## Helper scripts
 

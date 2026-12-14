@@ -93,6 +93,9 @@
   .btn:hover { background: var(--brand-2); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn.secondary { background: var(--ok); }
+  .cookie-file { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .cookie-file input { max-width: 100%; flex: 1; }
+  .cookie-file button { width: auto; padding: 8px 12px; font-size: 13px; }
   .btn.secondary:hover { filter: brightness(1.08); }
   .progress-wrap { margin-top: 4px; }
   .bar { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
@@ -206,6 +209,16 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
       <summary>Advanced (Cookie &amp; proxy)</summary>
       <div class="adv-body">
         <div class="field">
+          <label class="block" for="cookieFile">Upload cookies.txt</label>
+          <div class="cookie-file">
+            <input type="file" id="cookieFile" accept=".txt,text/plain" aria-describedby="cookieFileHint cookieFileStatus" />
+            <button type="button" class="btn" id="removeCookiesBtn" disabled>Remove cookies</button>
+          </div>
+          <div class="hint" id="cookieFileHint">Export XiaoHongShu / RedNote cookies in Netscape format (up to 1 MiB).
+            The file takes precedence over the pasted Cookie below. Active until you remove it or reload this page.</div>
+          <div class="hint" id="cookieFileStatus" role="status" aria-live="polite">No cookies.txt loaded.</div>
+        </div>
+        <div class="field">
           <label class="block" for="cookie">Cookie <small style="color:var(--muted);font-weight:400;">optional — improves quality for restricted/high-res content</small></label>
           <input type="text" id="cookie" placeholder="web_session=...; a1=...; ..." />
           <div class="hint">Saved in this browser so you don't have to paste it again. If it
@@ -295,6 +308,9 @@ const STORAGE_KEY = "xhs-webui-settings-v2";
 
 let selected = [...DEFAULT_FIELDS];
 let running = false;
+let cookieFileText = "";
+let importingCookies = false;
+let cookieImportVersion = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -309,8 +325,8 @@ function sampleName() {
 }
 
 function syncStartBtn() {
-  $("startBtn").disabled = running || selected.length === 0;
-  $("retryBtn").disabled = running;
+  $("startBtn").disabled = running || importingCookies || selected.length === 0;
+  $("retryBtn").disabled = running || importingCookies;
 }
 
 function updatePreview() {
@@ -362,7 +378,60 @@ function collectOptions() {
   const options = { links: $("links").value, name_fields: selected };
   TEXT_SETTINGS.forEach((id) => { options[id] = $(id).value; });
   TOGGLE_SETTINGS.forEach((id) => { options[id] = $(id).checked; });
+  if (cookieFileText) {
+    options.cookies_txt = cookieFileText;
+    options.cookie = "";
+  }
   return options;
+}
+
+function setCookieFile(content, count) {
+  cookieFileText = content;
+  $("cookie").disabled = !!content;
+  $("removeCookiesBtn").disabled = !content;
+  $("cookieFileStatus").textContent = content
+    ? `Cookies active: ${count} XiaoHongShu / RedNote cookie(s). Choose another file to replace.`
+    : "No cookies.txt loaded.";
+}
+
+async function importCookieFile() {
+  const file = $("cookieFile").files[0];
+  if (!file) return;
+  const version = ++cookieImportVersion;
+  importingCookies = true;
+  syncStartBtn();
+  $("cookieFileStatus").textContent = "Checking cookies.txt…";
+  try {
+    if (file.size > 1024 * 1024) throw new Error("cookies.txt must be 1 MiB or smaller.");
+    const content = await file.text();
+    if (version !== cookieImportVersion) return;
+    const res = await fetch("/api/cookies/validate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+    const data = await res.json();
+    if (version !== cookieImportVersion) return;
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not validate cookies.txt.");
+    setCookieFile(content, data.count);
+  } catch (e) {
+    if (version === cookieImportVersion) {
+      $("cookieFileStatus").textContent = e.message + (cookieFileText ? " Previous cookies remain active." : " No file imported.");
+    }
+  } finally {
+    if (version === cookieImportVersion) {
+      importingCookies = false;
+      $("cookieFile").value = ""; // Allow selecting the same file again.
+      syncStartBtn();
+    }
+  }
+}
+
+function removeCookieFile() {
+  ++cookieImportVersion; // Ignore an older import still awaiting validation.
+  importingCookies = false;
+  $("cookieFile").value = "";
+  setCookieFile("", 0);
+  syncStartBtn();
 }
 
 // The server decides where files go; show the resolved path so it is never a
@@ -380,7 +449,8 @@ async function showDownloadDir() {
 // ---- persistence (this browser only; the server never sees these) ---- //
 
 function saveSettings() {
-  const { links, ...settings } = collectOptions();
+  const { links, cookies_txt, ...settings } = collectOptions();
+  settings.cookie = $("cookie").value;
   // Storage is unavailable in private mode and can be over quota; the UI still
   // works without persistence, so a failure here is not worth surfacing.
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
@@ -434,6 +504,7 @@ function fmtSize(bytes) {
 }
 
 async function start() {
+  if (importingCookies) return;
   const opts = collectOptions();
   if (!opts.links.trim()) { alert("Please paste at least one link."); return; }
   if (!opts.name_fields.length) { alert("Pick at least one file-name field."); return; }
@@ -534,6 +605,8 @@ function escapeHtml(s) {
 }
 
 $("startBtn").onclick = start;
+$("cookieFile").onchange = importCookieFile;
+$("removeCookiesBtn").onclick = removeCookieFile;
 $("resetBtn").onclick = (e) => { e.preventDefault(); resetSettings(); };
 $("retryBtn").onclick = () => {
   if (running || !retryLinks.length) return;
