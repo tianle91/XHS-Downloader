@@ -29,6 +29,11 @@ def parse_cookies_txt(content: str) -> CookieJar:
         error = f"Invalid cookies.txt entry on line {number}; export it again."
         if len(fields) != 7 or any(ord(c) < 32 for field in fields for c in field):
             raise ValueError(error)
+        # Cookie names containing characters outside the RFC 6265 token set
+        # (e.g. Reddit's barometric[cuid]) are rejected rather than corrupting
+        # the jar, so skip them instead of failing the whole file.
+        if not fullmatch(r"[!#$%&'*+\-.^_`|~0-9a-zA-Z]+", fields[5]):
+            continue
         domain, subdomains, path, secure, expires, name, value = fields
         if (
             subdomains not in {"TRUE", "FALSE"}
