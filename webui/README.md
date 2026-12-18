@@ -76,11 +76,16 @@ Then open <http://127.0.0.1:5557>.
 
 ## Importing cookies.txt
 
-1. Open XiaoHongShu / RedNote in your browser and export its cookies in
-   **Netscape cookies.txt format** using a cookie export extension.
-2. Open **Advanced (Cookie & proxy)** and choose the file under
+1. Install a cookie-export extension, e.g.
+   [Get cookies.txt Locally](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc).
+   In **incognito** it must be explicitly allowed: Chrome → Extensions →
+   *Get cookies.txt Locally* → Details → enable **Allow in incognito**.
+2. Open XiaoHongShu / RedNote and export its cookies in **Netscape cookies.txt
+   format** (what that extension produces by default). A logged-out session is
+   enough for high-resolution video; log in only for restricted content.
+3. Open **Advanced (Cookie & proxy)** and choose the file under
    **Upload cookies.txt** (up to 1 MiB).
-3. Wait for **Cookies active** — the status line turns **green** once the
+4. Wait for **Cookies active** — the status line turns **green** once the
    expected XiaoHongShu / RedNote entries are found — then start a download or
    retry failed links.
 
