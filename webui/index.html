@@ -61,9 +61,13 @@
     border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 13.5px;
   }
 
-  /* Add bar: textarea + button side by side, MeTube-style */
-  .addrow { display: flex; gap: 10px; align-items: stretch; }
-  .addrow textarea { flex: 1; min-width: 0; }
+  /* Add bar: textarea + button joined into one segmented unit, MeTube-style */
+  .addrow { display: flex; gap: 0; align-items: stretch; }
+  .addrow textarea {
+    flex: 1; min-width: 0; border-right: 0;
+    border-top-right-radius: 0; border-bottom-right-radius: 0;
+  }
+  .addrow .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
@@ -266,7 +270,7 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
           <div class="group-label">Cookies</div>
           <div class="cookie-controls">
             <button type="button" class="cookie-upload" id="cookieFileBtn">⬆ Upload cookies.txt</button>
-            <button type="button" class="cookie-remove" id="removeCookiesBtn" disabled title="Remove cookies" aria-label="Remove cookies">🗑</button>
+            <button type="button" class="cookie-remove" id="removeCookiesBtn" disabled title="Remove cookies" aria-label="Remove cookies"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
           </div>
           <input type="file" id="cookieFile" accept=".txt,text/plain" class="hidden-file" aria-describedby="cookieFileHint cookieFileStatus" />
           <div class="hint" id="cookieFileHint">Export XiaoHongShu / RedNote cookies in Netscape format (up to 1 MiB).
