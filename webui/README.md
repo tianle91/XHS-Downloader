@@ -53,8 +53,9 @@ Building on it? See [`AGENTS.md`](AGENTS.md).
   *Reset to defaults* in the page footer clears them.
   Uploaded cookie files stay in memory for the open page and are not restored
   after a reload.
-- **Live progress** — per-work progress bar, saved/skipped/failed counts and a
-  live log.
+- **Live progress** — a MeTube-style queue table with one row per link (waiting /
+  working / done / skipped / failed / ignored), plus an aggregate progress bar,
+  saved/skipped/failed counts and a live log.
 
 ## Running
 

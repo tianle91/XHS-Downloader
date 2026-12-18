@@ -75,6 +75,7 @@ for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","st
                   "resultBanner","log","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
+                  "queueCard","queueBody",
                   "cookieFile","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
@@ -208,6 +209,21 @@ check("start is disabled while running", DOM.startBtn.disabled === true);
 finish(false, "Nothing was downloaded.");
 renderFailed({ failed_links: bad });
 check("total failure still offers retry", !hidden("failedBox"));
+
+// The queue table shows one row per link, with per-row state.
+done(job({ links: [
+  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", detail: "", files: 5, size: 2048 },
+  { link: "https://xhslink.com/bbb", state: "failed", detail: "error_code=300031", files: 0, size: 0 },
+  { link: "hello prose", state: "ignored", detail: "not a XiaoHongShu link", files: 0, size: 0 },
+]}));
+check("queue shows one row per link", (DOM.queueBody.innerHTML.match(/<tr/g) || []).length === 3);
+check("queue rows carry their state", DOM.queueBody.innerHTML.indexOf("st-failed") !== -1 &&
+                                       DOM.queueBody.innerHTML.indexOf("st-ignored") !== -1);
+check("failed queue row explains itself", DOM.queueBody.innerHTML.indexOf("error_code=300031") !== -1);
+check("done queue row shows file stats", DOM.queueBody.innerHTML.indexOf("5 file(s)") !== -1);
+check("queue is visible when it has rows", !hidden("queueCard"));
+done(job({}));  // no per-link data -> no queue
+check("queue hides without rows", hidden("queueCard") && DOM.queueBody.innerHTML === "");
 
 // The overwrite toggle reaches the API.
 DOM.overwrite.checked = true;
