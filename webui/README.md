@@ -50,7 +50,7 @@ Building on it? See [`AGENTS.md`](AGENTS.md).
   path and take precedence over a pasted Cookie.
 - **Remembered settings** — every option above is saved in your browser and
   restored next time. The pasted links are not (their `xsec_token` goes stale).
-  *Reset to defaults* in the page footer clears them.
+  *Reset to defaults* in the page header clears them.
   Uploaded cookie files stay in memory for the open page and are not restored
   after a reload.
 - **Live progress** — a MeTube-style queue table with one row per link (waiting /
