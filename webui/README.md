@@ -38,12 +38,11 @@ Building on it? See [`AGENTS.md`](AGENTS.md).
   `2024-01-31_18:30:45`, `2024-01-31`, `20240131`, `2024.01.31`, `2024-01`,
   `31-01-2024`, … It applies to file names and `metadata.json`; file mtimes are
   always the exact publish timestamp.
-- **Format control** — choose image format (JPEG / PNG / WEBP / AUTO / HEIC /
-  AVIF) and video quality preference (resolution / bitrate / size).
-- **Media toggles** — enable/disable images, videos and live photos
-  independently.
-- **Extras** — write the publish date to file mtimes, and optionally include a
-  `metadata.json` describing the work.
+- **Format control** — choose image format (AUTO / PNG / WEBP / HEIC / AVIF,
+  AUTO by default) and video quality preference (resolution / bitrate / size).
+- **Always-on behaviour** — images, videos and live photos are always
+  downloaded, file mtimes always carry the publish date, and every work gets a
+  `metadata.json` describing it; none of these is a toggle here.
 - **Advanced** — optional Cookie (for restricted / higher-resolution content)
   and proxy. Import a Netscape-format **cookies.txt** browser export, replace
   it with another file, or remove it. Imported cookies retain their domain and
@@ -81,7 +80,9 @@ Then open <http://127.0.0.1:5557>.
    **Netscape cookies.txt format** using a cookie export extension.
 2. Open **Advanced (Cookie & proxy)** and choose the file under
    **Upload cookies.txt** (up to 1 MiB).
-3. Wait for **Cookies active**, then start a download or retry failed links.
+3. Wait for **Cookies active** — the status line turns **green** once the
+   expected XiaoHongShu / RedNote entries are found — then start a download or
+   retry failed links.
 
 Choose another file to replace the active cookies, or click **Remove cookies**
 to return to the pasted Cookie field. Reloading the page also clears the
@@ -112,9 +113,10 @@ Everything lands in one directory, `<repo>/Downloads` unless you say otherwise:
 Downloads/
 ├── xiaohongshu.com_explore_65a1b2c3/
 │   ├── 2024-01-31_18.30.45_Alice_Autumn-in-Kyoto.jpg
-│   └── metadata.json                     # only with "Include metadata.json"
+│   └── metadata.json                       # describes the work
 └── xhslink.com_o_3Gx5N7WOIHi/
-    └── 2024-02-02_09.15.00_Bob_Ramen.mp4
+    ├── 2024-02-02_09.15.00_Bob_Ramen.mp4
+    └── metadata.json
 ```
 
 The **file name format** options apply *inside* each folder. The folder name

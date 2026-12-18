@@ -69,9 +69,7 @@ class El {
 
 const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
-                  "links","image_format","video_preference",
-                  "write_mtime","include_metadata","image_download",
-                  "video_download","live_download","cookie","proxy","progressCard",
+                  "links","image_format","video_preference","cookie","proxy","progressCard",
                   "resultBanner","log","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
@@ -79,10 +77,8 @@ for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","st
                   "cookieFile","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
-DOM.image_format.value = "JPEG";
+DOM.image_format.value = "AUTO";
 DOM.video_preference.value = "resolution";
-DOM.image_download.checked = true;
-DOM.video_download.checked = true;
 
 const _store = __SEED__;
 const KEY = "xhs-webui-settings-v2";
@@ -126,14 +122,14 @@ check("date select populated", DOM.date_format.children.length === 8);
 
 // Persistence: editing any watched input writes through to localStorage.
 DOM.cookie.value = "a1=xyz; web_session=secret"; DOM.cookie.fire("input");
-DOM.live_download.checked = true; DOM.live_download.fire("change");
+DOM.overwrite.checked = true; DOM.overwrite.fire("change");
 DOM.proxy.value = "http://127.0.0.1:7890"; DOM.proxy.fire("input");
 
 const saved = JSON.parse(localStorage.getItem(KEY) || "null");
 check("settings were persisted", saved !== null);
 check("chip order persisted", JSON.stringify(saved.name_fields) === '["title","publish_time"]');
 check("date format persisted", saved.date_format === "date_compact");
-check("toggle persisted", saved.live_download === true);
+check("toggle persisted", saved.overwrite === true);
 check("cookie persisted verbatim", saved.cookie === "a1=xyz; web_session=secret");
 check("links are NOT persisted", !("links" in saved), Object.keys(saved).join(","));
 
@@ -153,8 +149,7 @@ check("chip order restored", JSON.stringify(selected) === '["title","publish_tim
 check("date format restored", DOM.date_format.value === "date_compact", DOM.date_format.value);
 check("text input restored", DOM.proxy.value === "http://127.0.0.1:7890", DOM.proxy.value);
 check("cookie restored", DOM.cookie.value === "a1=xyz; web_session=secret");
-check("toggle restored", DOM.live_download.checked === true);
-check("unsaved toggle keeps markup default", DOM.image_download.checked === true);
+check("toggle restored", DOM.overwrite.checked === true);
 check("preview rebuilt from restored state", preview() === "Autumn-in-Kyoto_20240131.jpg", preview());
 check("restored state re-enables start", DOM.startBtn.disabled === false);
 return JSON.stringify({ log: out });
@@ -163,7 +158,7 @@ return JSON.stringify({ log: out });
 RUN3 = """
 check("stale select value ignored", DOM.date_format.value === "datetime", DOM.date_format.value);
 check("unknown name field dropped", JSON.stringify(selected) === '["title"]', JSON.stringify(selected));
-check("corrupt entry does not break boot", DOM.image_format.value === "JPEG", DOM.image_format.value);
+check("corrupt entry does not break boot", DOM.image_format.value === "AUTO", DOM.image_format.value);
 return JSON.stringify({ log: out });
 """
 
@@ -225,10 +220,13 @@ check("queue is visible when it has rows", !hidden("queueCard"));
 done(job({}));  // no per-link data -> no queue
 check("queue hides without rows", hidden("queueCard") && DOM.queueBody.innerHTML === "");
 
-// The overwrite toggle reaches the API.
+// The overwrite toggle reaches the API; the always-on behaviours are sent on.
 DOM.overwrite.checked = true;
 check("overwrite is sent to the API", collectOptions().overwrite === true);
 const sent = collectOptions();
+check("always-on options are sent on",
+  sent.write_mtime === true && sent.include_metadata === true &&
+  sent.image_download === true && sent.video_download === true && sent.live_download === true);
 check("removed options are not sent",
   !("folder_name" in sent) && !("author_archive" in sent) && !("folder_mode" in sent),
   Object.keys(sent).join(","));
@@ -244,6 +242,7 @@ check("file overrides manual cookie", collectOptions().cookie === "");
 check("manual field disabled while file is active", DOM.cookie.disabled);
 check("remove enabled for active file", !DOM.removeCookiesBtn.disabled);
 check("active cookie count shown", DOM.cookieFileStatus.textContent.includes("3"));
+check("active cookies turn the status green", DOM.cookieFileStatus._classes.has("ok"));
 saveSettings();
 const saved = JSON.parse(localStorage.getItem(KEY));
 check("uploaded file is not persisted", !("cookies_txt" in saved));
@@ -255,6 +254,7 @@ removeCookieFile();
 check("remove discards file contents", !("cookies_txt" in collectOptions()));
 check("remove restores manual cookie", collectOptions().cookie === "a1=manual" && !DOM.cookie.disabled);
 check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies.txt loaded.");
+check("remove clears the green status", !DOM.cookieFileStatus._classes.has("ok"));
 check("remove restores start button", !DOM.startBtn.disabled);
 return JSON.stringify({ log: out });
 """
