@@ -105,9 +105,49 @@
   .preview { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
   .preview code { color: var(--accent-2); }
   .preview.warn { color: var(--warn); }
-  .cookie-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .cookie-file input { max-width: 100%; flex: 1; }
-  .cookie-file button { width: auto; padding: 7px 12px; font-size: 12.5px; }
+  /* MeTube form language: small-caps group labels, and grouped
+     "prefix label | control" cells (Type | Video, Codec | Auto, …). */
+  .group-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  .group-label small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .field-group {
+    display: flex; align-items: stretch; border: 1px solid var(--border);
+    border-radius: var(--radius); transition: border-color .12s;
+  }
+  .field-group:focus-within { border-color: var(--accent); }
+  .field-group > label {
+    display: flex; align-items: center; padding: 0 12px; background: var(--panel-2);
+    color: var(--text); font-size: 13px; font-weight: 600;
+    border-right: 1px solid var(--border); white-space: nowrap;
+  }
+  .field-group select, .field-group input[type="text"] {
+    flex: 1; min-width: 0; width: auto; background: transparent;
+    border: none; border-radius: 0; padding: 9px 12px; font-size: 13.5px; color: var(--text);
+  }
+  .field-group select:focus, .field-group input:focus { outline: none; }
+
+  /* MeTube cookie component: the button's own background reflects the status —
+     neutral grey when absent, pale green once cookies are active — with a
+     separate red-outlined trash button and a status line underneath. */
+  .cookie-controls { display: flex; gap: 8px; }
+  .cookie-upload {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: .12s;
+  }
+  .cookie-upload:hover { border-color: var(--accent); }
+  .cookie-upload.active { background: rgba(63,185,100,.14); border-color: var(--ok); color: var(--ok); }
+  .cookie-remove {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid var(--danger); color: var(--danger);
+    border-radius: var(--radius); padding: 10px 14px; font-size: 14px; cursor: pointer;
+  }
+  .cookie-remove:hover { background: rgba(255,85,102,.14); }
+  .cookie-remove[disabled] { display: none; }
+  .hidden-file { display: none; }
   /* MeTube section headers: large, light-weight text on a full-bleed strip. */
   .section-title { font-size: 20px; font-weight: 300; margin: 4px -14px 10px; padding: 6px 14px; background: var(--panel-2); color: var(--text); }
 
@@ -189,31 +229,32 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
       <summary>⚙ Options <small>— file naming · cookie &amp; proxy</small></summary>
       <div class="adv-body">
         <div>
-          <div class="section-title">File naming <small style="text-transform:none;letter-spacing:0;">(click to add fields — order matters, click again to remove)</small></div>
+          <div class="group-label">File naming <small>— click to add fields, order matters</small></div>
           <div class="chips" id="fieldChips"></div>
           <div class="preview" id="namePreviewWrap">Example file name: <code id="namePreview"></code></div>
         </div>
 
-        <div class="grid">
-          <div>
-            <label class="block" for="date_format">Date format</label>
-            <select id="date_format"></select>
-            <div class="hint">Used by the publish time &amp; update time fields.</div>
-          </div>
-          <div>
-            <label class="block" for="image_format">Image format</label>
-            <select id="image_format">
-              <option>AUTO</option><option>PNG</option><option>WEBP</option>
-              <option>HEIC</option><option>AVIF</option>
-            </select>
-          </div>
-          <div>
-            <label class="block" for="video_preference">Video quality preference</label>
-            <select id="video_preference">
-              <option value="resolution">Resolution first</option>
-              <option value="bitrate">Bitrate first</option>
-              <option value="size">File size first</option>
-            </select>
+        <div>
+          <div class="grid">
+            <div class="field-group" title="Used by the publish time &amp; update time fields.">
+              <label for="date_format">Date</label>
+              <select id="date_format"></select>
+            </div>
+            <div class="field-group">
+              <label for="image_format">Images</label>
+              <select id="image_format">
+                <option>AUTO</option><option>PNG</option><option>WEBP</option>
+                <option>HEIC</option><option>AVIF</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="video_preference">Video</label>
+              <select id="video_preference">
+                <option value="resolution">Resolution first</option>
+                <option value="bitrate">Bitrate first</option>
+                <option value="size">File size first</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -221,21 +262,22 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
           <label class="switch"><input type="checkbox" id="overwrite"><span class="track"></span> Re-download links already saved</label>
         </div>
 
-        <div class="section-title">Advanced (Cookie &amp; proxy)</div>
         <div>
-          <label class="block" for="cookieFile">Upload cookies.txt</label>
-          <div class="cookie-file">
-            <input type="file" id="cookieFile" accept=".txt,text/plain" aria-describedby="cookieFileHint cookieFileStatus" />
-            <button type="button" class="btn" id="removeCookiesBtn" disabled>Remove cookies</button>
+          <div class="group-label">Cookies</div>
+          <div class="cookie-controls">
+            <button type="button" class="cookie-upload" id="cookieFileBtn">⬆ Upload cookies.txt</button>
+            <button type="button" class="cookie-remove" id="removeCookiesBtn" disabled title="Remove cookies" aria-label="Remove cookies">🗑</button>
           </div>
+          <input type="file" id="cookieFile" accept=".txt,text/plain" class="hidden-file" aria-describedby="cookieFileHint cookieFileStatus" />
           <div class="hint" id="cookieFileHint">Export XiaoHongShu / RedNote cookies in Netscape format (up to 1 MiB).
             This is the only way cookies reach the engine — there is no paste field. Active until
             you remove it or reload this page.</div>
-          <div class="hint" id="cookieFileStatus" role="status" aria-live="polite">No cookies.txt loaded.</div>
+          <div class="hint" id="cookieFileStatus" role="status" aria-live="polite">No cookies configured</div>
         </div>
-        <div>
-          <label class="block" for="proxy">Proxy <small style="color:var(--muted);font-weight:400;">optional</small></label>
-          <input type="text" id="proxy" placeholder="http://127.0.0.1:7890" />
+
+        <div class="field-group">
+          <label for="proxy">Proxy</label>
+          <input type="text" id="proxy" placeholder="http://127.0.0.1:7890 — optional" />
         </div>
       </div>
     </details>
@@ -413,11 +455,17 @@ function collectOptions() {
 
 function setCookieFile(content, count) {
   cookieFileText = content;
+  // MeTube-style: the upload button's own background reflects the status.
+  const up = $("cookieFileBtn");
+  up.textContent = content ? "⬆ Replace cookies.txt" : "⬆ Upload cookies.txt";
+  if (content) up.classList.add("active");
+  else up.classList.remove("active");
   $("removeCookiesBtn").disabled = !content;
   $("cookieFileStatus").textContent = content
-    ? `Cookies active: ${count} XiaoHongShu / RedNote cookie(s). Choose another file to replace.`
-    : "No cookies.txt loaded.";
-  // MeTube-style: green once the expected entries are found.
+    ? (count > 0
+        ? `✓ ${count} cookies active — use Replace to swap the file`
+        : "cookies.txt loaded, but no XiaoHongShu cookies found")
+    : "No cookies configured";
   if (count > 0) $("cookieFileStatus").classList.add("ok");
   else $("cookieFileStatus").classList.remove("ok");
 }
@@ -672,6 +720,7 @@ function escapeHtml(s) {
 
 $("startBtn").onclick = start;
 $("cookieFile").onchange = importCookieFile;
+$("cookieFileBtn").onclick = () => $("cookieFile").click();
 $("removeCookiesBtn").onclick = removeCookieFile;
 $("resetBtn").onclick = (e) => { e.preventDefault(); resetSettings(); };
 $("retryBtn").onclick = () => {

@@ -74,7 +74,7 @@ for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","st
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
                   "queueCard","queueBody",
-                  "cookieFile","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
+                  "cookieFile","cookieFileBtn","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
 DOM.image_format.value = "AUTO";
@@ -237,6 +237,8 @@ setCookieFile("exported-cookie-content", 3);
 check("imported cookies sent to jobs", collectOptions().cookies_txt === "exported-cookie-content");
 check("no cookie string is sent", !("cookie" in collectOptions()));
 check("remove enabled for active file", !DOM.removeCookiesBtn.disabled);
+check("upload button goes green while cookies are active", DOM.cookieFileBtn._classes.has("active"));
+check("upload button says Replace", DOM.cookieFileBtn.textContent.includes("Replace"));
 check("active cookie count shown", DOM.cookieFileStatus.textContent.includes("3"));
 check("active cookies turn the status green", DOM.cookieFileStatus._classes.has("ok"));
 saveSettings();
@@ -249,7 +251,8 @@ check("cannot start or retry while import is pending", DOM.startBtn.disabled && 
 removeCookieFile();
 check("remove discards file contents", !("cookies_txt" in collectOptions()));
 check("remove disables the remove button", DOM.removeCookiesBtn.disabled);
-check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies.txt loaded.");
+check("remove resets the upload button", !DOM.cookieFileBtn._classes.has("active") && DOM.cookieFileBtn.textContent.includes("Upload"));
+check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies configured");
 check("remove clears the green status", !DOM.cookieFileStatus._classes.has("ok"));
 check("remove restores start button", !DOM.startBtn.disabled);
 return JSON.stringify({ log: out });
