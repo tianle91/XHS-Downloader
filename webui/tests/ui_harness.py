@@ -69,7 +69,7 @@ class El {
 
 const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
-                  "links","image_format","video_preference","cookie","proxy","progressCard",
+                  "links","image_format","video_preference","proxy","progressCard",
                   "resultBanner","log","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
@@ -100,7 +100,7 @@ const preview = () => DOM.namePreviewWrap._classes.has("warn")
   ? DOM.namePreviewWrap.textContent : DOM.namePreview.textContent;
 
 check("default preview uses _ separator and dotted time",
-  preview() === "2024-01-31_18.30.45_Alice_Autumn-in-Kyoto.jpg", preview());
+  preview() === "2024-01-31_18.30.45_柴柴在东京_京都の紅葉🍁完全ガイド.jpg", preview());
 
 // Deselect all three defaults -- the old code snapped back to defaults here.
 clickChip("Publish time"); clickChip("Author name"); clickChip("Title");
@@ -112,16 +112,15 @@ check("empty selection disables start", DOM.startBtn.disabled === true);
 clickChip("Title"); clickChip("Publish time");
 check("title can be selected first", JSON.stringify(selected) === '["title","publish_time"]', JSON.stringify(selected));
 check("start re-enabled", DOM.startBtn.disabled === false);
-check("preview reflects new order", preview() === "Autumn-in-Kyoto_2024-01-31_18.30.45.jpg", preview());
+check("preview reflects new order", preview() === "京都の紅葉🍁完全ガイド_2024-01-31_18.30.45.jpg", preview());
 
 DOM.date_format.value = "date_compact";
 DOM.date_format.fire("change");
-check("date format applies to preview", preview() === "Autumn-in-Kyoto_20240131.jpg", preview());
+check("date format applies to preview", preview() === "京都の紅葉🍁完全ガイド_20240131.jpg", preview());
 check("date format is sent to the API", collectOptions().date_format === "date_compact");
 check("date select populated", DOM.date_format.children.length === 8);
 
 // Persistence: editing any watched input writes through to localStorage.
-DOM.cookie.value = "a1=xyz; web_session=secret"; DOM.cookie.fire("input");
 DOM.overwrite.checked = true; DOM.overwrite.fire("change");
 DOM.proxy.value = "http://127.0.0.1:7890"; DOM.proxy.fire("input");
 
@@ -130,8 +129,8 @@ check("settings were persisted", saved !== null);
 check("chip order persisted", JSON.stringify(saved.name_fields) === '["title","publish_time"]');
 check("date format persisted", saved.date_format === "date_compact");
 check("toggle persisted", saved.overwrite === true);
-check("cookie persisted verbatim", saved.cookie === "a1=xyz; web_session=secret");
 check("links are NOT persisted", !("links" in saved), Object.keys(saved).join(","));
+check("no cookie field is persisted", !("cookie" in saved), Object.keys(saved).join(","));
 
 const snapshot = localStorage.getItem(KEY);
 
@@ -148,9 +147,8 @@ const preview = () => DOM.namePreview.textContent;
 check("chip order restored", JSON.stringify(selected) === '["title","publish_time"]', JSON.stringify(selected));
 check("date format restored", DOM.date_format.value === "date_compact", DOM.date_format.value);
 check("text input restored", DOM.proxy.value === "http://127.0.0.1:7890", DOM.proxy.value);
-check("cookie restored", DOM.cookie.value === "a1=xyz; web_session=secret");
 check("toggle restored", DOM.overwrite.checked === true);
-check("preview rebuilt from restored state", preview() === "Autumn-in-Kyoto_20240131.jpg", preview());
+check("preview rebuilt from restored state", preview() === "京都の紅葉🍁完全ガイド_20240131.jpg", preview());
 check("restored state re-enables start", DOM.startBtn.disabled === false);
 return JSON.stringify({ log: out });
 """
@@ -235,24 +233,22 @@ return JSON.stringify({ log: out });
 
 
 RUN5 = """
-DOM.cookie.value = "a1=manual";
 setCookieFile("exported-cookie-content", 3);
 check("imported cookies sent to jobs", collectOptions().cookies_txt === "exported-cookie-content");
-check("file overrides manual cookie", collectOptions().cookie === "");
-check("manual field disabled while file is active", DOM.cookie.disabled);
+check("no cookie string is sent", !("cookie" in collectOptions()));
 check("remove enabled for active file", !DOM.removeCookiesBtn.disabled);
 check("active cookie count shown", DOM.cookieFileStatus.textContent.includes("3"));
 check("active cookies turn the status green", DOM.cookieFileStatus._classes.has("ok"));
 saveSettings();
 const saved = JSON.parse(localStorage.getItem(KEY));
 check("uploaded file is not persisted", !("cookies_txt" in saved));
-check("manual cookie preserved separately", saved.cookie === "a1=manual");
+check("cookie never reaches storage", !("cookie" in saved), Object.keys(saved).join(","));
 importingCookies = true;
 syncStartBtn();
 check("cannot start or retry while import is pending", DOM.startBtn.disabled && DOM.retryBtn.disabled);
 removeCookieFile();
 check("remove discards file contents", !("cookies_txt" in collectOptions()));
-check("remove restores manual cookie", collectOptions().cookie === "a1=manual" && !DOM.cookie.disabled);
+check("remove disables the remove button", DOM.removeCookiesBtn.disabled);
 check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies.txt loaded.");
 check("remove clears the green status", !DOM.cookieFileStatus._classes.has("ok"));
 check("remove restores start button", !DOM.startBtn.disabled);
@@ -329,7 +325,7 @@ stale = json.dumps({"name_fields": ["title", "no_such_field"], "date_format": "%
                     "proxy": 42, "image_format": "GIF"})
 boot("boot 3: storage holds stale/corrupt values from an older build", RUN3, {KEY: stale})
 boot("boot 4: failed links, retry and skip reporting", RUN4, {})
-boot("boot 5: cookie import, removal and persistence", RUN5, {})
+boot("boot 5: cookie import, removal and non-persistence", RUN5, {})
 
 # Optional Node check for async file reads/fetches; the JXA runner above checks
 # synchronous page behavior without requiring Node.

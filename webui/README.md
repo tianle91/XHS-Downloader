@@ -43,10 +43,10 @@ Building on it? See [`AGENTS.md`](AGENTS.md).
 - **Always-on behaviour** — images, videos and live photos are always
   downloaded, file mtimes always carry the publish date, and every work gets a
   `metadata.json` describing it; none of these is a toggle here.
-- **Advanced** — optional Cookie (for restricted / higher-resolution content)
-  and proxy. Import a Netscape-format **cookies.txt** browser export, replace
-  it with another file, or remove it. Imported cookies retain their domain and
-  path and take precedence over a pasted Cookie.
+- **Advanced** — proxy, and cookies via a Netscape-format **cookies.txt**
+  browser export, which is the only way to supply them (there is no paste
+  field). Replace the file with another export, or remove it; imported cookies
+  retain their domain and path.
 - **Remembered settings** — every option above is saved in your browser and
   restored next time. The pasted links are not (their `xsec_token` goes stale).
   *Reset to defaults* in the page header clears them.
@@ -85,9 +85,8 @@ Then open <http://127.0.0.1:5557>.
    retry failed links.
 
 Choose another file to replace the active cookies, or click **Remove cookies**
-to return to the pasted Cookie field. Reloading the page also clears the
-imported file. Cookies already submitted with a running job remain in use
-until that job ends.
+to stop using cookies. Reloading the page also clears the imported file.
+Cookies already submitted with a running job remain in use until that job ends.
 
 Only unexpired cookies for the engine's XiaoHongShu / RedNote and short-link
 domains are used. The raw file is sent to your local Web UI server for
@@ -112,10 +111,10 @@ Everything lands in one directory, `<repo>/Downloads` unless you say otherwise:
 ```
 Downloads/
 ├── xiaohongshu.com_explore_65a1b2c3/
-│   ├── 2024-01-31_18.30.45_Alice_Autumn-in-Kyoto.jpg
+│   ├── 2024-01-31_18.30.45_柴柴在东京_京都の紅葉🍁完全ガイド.jpg
 │   └── metadata.json                       # describes the work
 └── xhslink.com_o_3Gx5N7WOIHi/
-    ├── 2024-02-02_09.15.00_Bob_Ramen.mp4
+    ├── 2024-02-02_09.15.00_拉面爱好者_一人食拉面🍜.mp4
     └── metadata.json
 ```
 
@@ -154,11 +153,11 @@ state, so nothing is shared between browsers and there is no settings file to
 back up. Your `settings.json` is never read or written, and the Web UI cannot
 mark works as "already downloaded" for the TUI/CLI.
 
-> **The Cookie is saved too**, verbatim. If you copied it while logged in it
-> contains `web_session` — your XiaoHongShu login — and it will sit in browser
-> storage for any script on the origin to read. High-resolution video does
-> **not** require a logged-in account, so a cookie copied from a logged-out
-> session is enough for most users. Use *Reset to defaults* to clear it.
+> **Cookies travel only by file.** An imported cookies.txt lives in the page's
+> memory until you remove it or reload — it is never written to browser
+> storage, and the form offers no paste field for one. High-resolution video
+> does **not** require a logged-in account, so a logged-out export is enough
+> for most users. Use *Reset to defaults* to clear the remembered form options.
 
 ## Notes & limitations
 
@@ -170,8 +169,8 @@ mark works as "already downloaded" for the TUI/CLI.
   attempts) — the Web UI inherits that and does not change it. *Retry failed
   links* is the outer level: it re-runs whole links that still failed after the
   engine gave up, which is what you want for an expired `xsec_token` or a `403`
-  you have since fixed by pasting a Cookie. Retrying a genuinely dead link will
-  simply fail again.
+  you have since fixed by importing a fresh cookies.txt. Retrying a genuinely
+  dead link will simply fail again.
 - XHS links carry a dated `xsec_token`; use freshly-copied links for best
   results.
 - Jobs run one at a time. The engine is a process-wide singleton with shared
