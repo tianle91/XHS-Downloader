@@ -27,7 +27,7 @@ import tempfile
 import time
 from collections import deque
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from json import JSONDecodeError, dump
 from os import getenv
 from pathlib import Path
@@ -120,6 +120,22 @@ MAX_LOG_LINES = 200
 
 
 @dataclass
+class LinkEntry:
+    """One row of a job's queue table — the per-link analogue of MeTube's rows.
+
+    ``state`` walks queued → working → done | skipped | failed | ignored.
+    ``detail`` explains a non-success row (an ``error_code``, "already
+    downloaded", …); ``files``/``size`` describe a successful one.
+    """
+
+    link: str
+    state: str = "queued"  # queued | working | done | skipped | failed | ignored
+    detail: str = ""
+    files: int = 0
+    size: int = 0
+
+
+@dataclass
 class Job:
     id: str
     status: str = "pending"  # pending | running | done | error
@@ -130,6 +146,7 @@ class Job:
     skipped: int = 0
     current: str = ""
     logs: deque[str] = field(default_factory=lambda: deque(maxlen=MAX_LOG_LINES))
+    links: list[LinkEntry] = field(default_factory=list)
     failed_links: list[str] = field(default_factory=list)
     error: str = ""
     output_dir: str = str(DOWNLOAD_DIR)
@@ -151,6 +168,7 @@ class Job:
             "skipped": self.skipped,
             "current": self.current,
             "logs": list(self.logs),
+            "links": [asdict(entry) for entry in self.links],
             "failed_links": self.failed_links,
             "error": self.error,
             "output_dir": self.output_dir,
@@ -436,8 +454,10 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                 # folder can be named after what the user actually typed.
                 pasted = options.links.split()
                 job.total = len(pasted)
+                job.links = [LinkEntry(link=token) for token in pasted]
 
-                for token in pasted:
+                for i, token in enumerate(pasted):
+                    entry = job.links[i]
                     job.current = token
                     folder = DOWNLOAD_DIR.joinpath(folder_for_link(token))
 
@@ -445,10 +465,13 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     # links costs no redirect requests at all.
                     if not options.overwrite and _has_media(folder):
                         job.skipped += 1
+                        entry.state = "skipped"
+                        entry.detail = f"{folder.name} already has files"
                         job.logs.append(f"Skipping {token}: {folder.name} already has files")
                         job.done += 1
                         continue
 
+                    entry.state = "working"
                     resolved = await xhs.extract_links(token)
                     if not resolved:
                         if looks_like_xhs_link(token):
@@ -457,15 +480,16 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                             # Count as failed (Retry can re-submit it).
                             job.failed += 1
                             job.failed_links.append(token)
-                            job.logs.append(
-                                f"Failed {token}: "
-                                f"{await _unresolved_link_detail(xhs, token)}"
-                            )
+                            entry.state = "failed"
+                            entry.detail = await _unresolved_link_detail(xhs, token)
+                            job.logs.append(f"Failed {token}: {entry.detail}")
                             job.done += 1
                         else:
                             # Prose pasted alongside the URLs is normal, so drop
                             # it from the denominator rather than fail it.
                             job.total -= 1
+                            entry.state = "ignored"
+                            entry.detail = "not a XiaoHongShu link"
                             job.logs.append(
                                 f"Ignoring {token}: not a XiaoHongShu link"
                             )
@@ -481,12 +505,14 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                             "note data. Open the full shared link in your browser "
                             "and check whether the note is available or requires "
                             "login/verification. If it opens there, refresh the "
-                            "Cookie option from that site and retry one link "
+                            f"Cookie option from that site and retry one link "
                             f"before the full batch. Details: {exc!r}"
                         )
+                        entry.detail = "page note data could not be parsed"
                         result = []
                     except Exception as exc:  # noqa: BLE001 - surface to the user
                         job.logs.append(f"Error processing {token}: {exc!r}")
+                        entry.detail = f"{exc!r}"
                         result = []
 
                     # Couples us to the engine's data keys: if "作品ID" is ever
@@ -497,14 +523,19 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     valid = [item for item in (result or []) if item and item.get("作品ID")]
                     if valid:
                         job.success += 1
+                        entry.state = "done"
                         if options.include_metadata:
                             _write_metadata(folder, valid)
                         # Walks the folder and stats every file: off the event
                         # loop, so a large work does not stall status polls.
                         count, size = await asyncio.to_thread(_folder_stats, folder)
+                        entry.files = count
+                        entry.size = size
                         job.file_count += count
                         job.size_bytes += size
                     else:
+                        entry.state = "failed"
+                        entry.detail = entry.detail or "no media found for this link"
                         # The pasted link, not the resolved one: retry re-submits
                         # exactly what the user gave us.
                         job.failed += 1

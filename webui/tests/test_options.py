@@ -27,6 +27,7 @@ from webui.app import (
     NAME_FIELDS,
     BatchOptions,
     Job,
+    LinkEntry,
     _cleanup_expired,
     folder_for_link,
     looks_like_xhs_link,
@@ -129,6 +130,21 @@ class JobTest(unittest.TestCase):
         _cleanup_expired()
         self.assertIn("j", JOBS)
         JOBS.clear()
+
+    def test_link_queue_rides_along_with_the_job_status(self) -> None:
+        # The queue table is rendered from job.public()["links"], so the
+        # per-link rows must survive serialization as plain dicts.
+        job = Job(id="j")
+        self.assertEqual(job.public()["links"], [])
+        job.links = [
+            LinkEntry(link="https://xhslink.com/a", state="done", files=2, size=10),
+            LinkEntry(link="https://xhslink.com/b", state="failed", detail="error_code=300031"),
+        ]
+        links = job.public()["links"]
+        self.assertEqual(links[0]["state"], "done")
+        self.assertEqual(links[0]["files"], 2)
+        self.assertEqual(links[0]["size"], 10)
+        self.assertEqual(links[1]["detail"], "error_code=300031")
 
 
 class EngineKwargsTest(unittest.TestCase):

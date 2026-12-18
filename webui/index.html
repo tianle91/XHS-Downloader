@@ -6,237 +6,301 @@
 <title>XHS-Downloader · Batch Web UI</title>
 <style>
   :root {
-    --bg: #0f1115;
-    --panel: #171a21;
-    --panel-2: #1e222b;
-    --border: #2a2f3a;
-    --text: #e7eaf0;
-    --muted: #9aa4b2;
+    /* Bootstrap-dark-flavoured palette, the way MeTube looks: dark slate
+       chrome, blue primary actions, green for success, red for failure. */
+    --bg: #212529;
+    --panel: #2b3035;
+    --panel-2: #343a40;
+    --border: #495057;
+    --text: #dee2e6;
+    --muted: #adb5bd;
     --brand: #ff2e51;
-    --brand-2: #ff6b81;
-    --ok: #33d17a;
-    --warn: #ffb020;
-    --radius: 14px;
-    --shadow: 0 10px 40px rgba(0,0,0,.35);
+    --accent: #0d6efd;
+    --accent-2: #6ea8fe;
+    --accent-hover: #3d8bfd;
+    --danger: #ff5566;
+    --ok: #3fb964;
+    --warn: #e0a53c;
+    --radius: 6px;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: radial-gradient(1200px 600px at 80% -10%, rgba(255,46,81,.12), transparent 60%), var(--bg);
+    background: var(--bg);
     color: var(--text);
-    line-height: 1.5;
+    font-size: 14px;
+    line-height: 1.45;
   }
-  a { color: var(--brand-2); }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
-  header { text-align: center; margin-bottom: 28px; }
-  .logo {
-    display: inline-flex; align-items: center; gap: 12px;
-    font-size: 26px; font-weight: 800; letter-spacing: -.5px;
-  }
-  .logo .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 18px var(--brand); }
-  header p { color: var(--muted); margin: 8px 0 0; }
+  a { color: var(--accent-2); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 48px; }
+
+  header.topbar { display: flex; align-items: baseline; gap: 12px; padding: 4px 2px 14px; flex-wrap: wrap; }
+  .logo { display: inline-flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 10px var(--brand); }
+  .tagline { color: var(--muted); font-size: 13px; }
+  header.topbar .spacer { flex: 1; }
+
   .card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--radius); box-shadow: var(--shadow);
-    padding: 22px; margin-bottom: 20px;
+    border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
   }
-  label.block { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; }
-  .hint { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  label.block { display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .hint.ok { color: var(--ok); }
+  .hint code, code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
   textarea, input[type=text] {
     width: 100%; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-    font-size: 14px; font-family: inherit; resize: vertical;
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 11px;
+    font-size: 13.5px; font-family: inherit; resize: vertical;
   }
-  textarea { min-height: 120px; }
-  textarea:focus, input:focus { outline: none; border-color: var(--brand); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-  .field label.block { margin-bottom: 6px; }
+  textarea { min-height: 96px; }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
   select {
     width: 100%; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 13.5px;
   }
-  .section-title { font-size: 15px; font-weight: 700; margin: 4px 0 14px; display:flex; align-items:center; gap:8px; }
-  .section-title small { color: var(--muted); font-weight: 500; font-size: 12px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip {
-    cursor: pointer; user-select: none; border: 1px solid var(--border);
-    background: var(--panel-2); color: var(--muted); padding: 7px 12px;
-    border-radius: 999px; font-size: 13px; transition: .12s; position: relative;
+
+  /* Add bar: textarea + button joined into one segmented unit, MeTube-style */
+  .addrow { display: flex; gap: 0; align-items: stretch; }
+  .addrow textarea {
+    flex: 1; min-width: 0; border-right: 0;
+    border-top-right-radius: 0; border-bottom-right-radius: 0;
   }
-  .chip:hover { border-color: var(--brand-2); color: var(--text); }
-  .chip.active { background: rgba(255,46,81,.14); border-color: var(--brand); color: #fff; }
-  .chip.active .order { opacity: 1; }
-  .chip .order {
-    opacity: 0; margin-left: 6px; font-size: 11px; background: var(--brand);
-    color:#fff; border-radius: 999px; padding: 0 6px;
-  }
-  .preview { margin-top: 12px; font-size: 13px; color: var(--muted); }
-  .preview code { background: var(--panel-2); padding: 3px 8px; border-radius: 6px; color: var(--brand-2); }
-  .preview.warn { color: var(--warn); }
-  .toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 10px; }
-  .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; padding: 6px 0; }
-  .switch input { display: none; }
-  .track { width: 40px; height: 22px; border-radius: 999px; background: var(--border); position: relative; transition: .15s; flex: 0 0 auto; }
-  .track::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.15s; }
-  .switch input:checked + .track { background: var(--brand); }
-  .switch input:checked + .track::after { transform: translateX(18px); }
-  details.adv { margin-top: 6px; }
-  details.adv summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
-  .adv-body { margin-top: 12px; display: grid; gap: 16px; }
+  .addrow .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    background: var(--brand); color: #fff; border: none; border-radius: 12px;
-    padding: 14px 22px; font-size: 15px; font-weight: 700; cursor: pointer; width: 100%;
-    transition: .12s;
+    background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+    padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: .12s; white-space: nowrap;
   }
-  .btn:hover { background: var(--brand-2); }
+  .btn:hover { background: var(--accent-hover); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn.secondary { background: var(--ok); }
-  .cookie-file { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .cookie-file input { max-width: 100%; flex: 1; }
-  .cookie-file button { width: auto; padding: 8px 12px; font-size: 13px; }
-  .btn.secondary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: transparent; border: 1px solid var(--danger); color: var(--danger); padding: 8px 14px; }
+  .btn.ghost:hover { background: rgba(255,85,102,.14); }
+
+  details.adv { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+  details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; padding: 4px 0; user-select: none; }
+  details.adv summary:hover { color: var(--text); }
+  details.adv summary small { font-weight: 400; }
+  .adv-body { margin-top: 10px; display: grid; gap: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 8px; }
+  .switch { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13.5px; padding: 4px 0; }
+  .switch input { display: none; }
+  .track { width: 36px; height: 20px; border-radius: 999px; background: var(--border); position: relative; transition: .15s; flex: 0 0 auto; }
+  .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:.15s; }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(16px); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    cursor: pointer; user-select: none; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--muted); padding: 5px 10px;
+    border-radius: 999px; font-size: 12.5px; transition: .12s; position: relative;
+  }
+  .chip:hover { border-color: var(--accent-2); color: var(--text); }
+  .chip.active { background: rgba(13,110,253,.22); border-color: var(--accent); color: #fff; }
+  .chip.active .order { opacity: 1; }
+  .chip .order {
+    opacity: 0; margin-left: 6px; font-size: 11px; background: var(--accent);
+    color:#fff; border-radius: 999px; padding: 0 6px;
+  }
+  .preview { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .preview code { color: var(--accent-2); }
+  .preview.warn { color: var(--warn); }
+  /* MeTube form language: small-caps group labels, and grouped
+     "prefix label | control" cells (Type | Video, Codec | Auto, …). */
+  .group-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  .group-label small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .field-group {
+    display: flex; align-items: stretch; border: 1px solid var(--border);
+    border-radius: var(--radius); transition: border-color .12s;
+  }
+  .field-group:focus-within { border-color: var(--accent); }
+  .field-group > label {
+    display: flex; align-items: center; padding: 0 12px; background: var(--panel-2);
+    color: var(--text); font-size: 13px; font-weight: 600;
+    border-right: 1px solid var(--border); white-space: nowrap;
+  }
+  .field-group select, .field-group input[type="text"] {
+    flex: 1; min-width: 0; width: auto; background: transparent;
+    border: none; border-radius: 0; padding: 9px 12px; font-size: 13.5px; color: var(--text);
+  }
+  .field-group select:focus, .field-group input:focus { outline: none; }
+
+  /* MeTube cookie component: the button's own background reflects the status —
+     neutral grey when absent, pale green once cookies are active — with a
+     separate red-outlined trash button and a status line underneath. */
+  .cookie-controls { display: flex; gap: 8px; }
+  .cookie-upload {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: .12s;
+  }
+  .cookie-upload:hover { border-color: var(--accent); }
+  .cookie-upload.active { background: rgba(63,185,100,.14); border-color: var(--ok); color: var(--ok); }
+  .cookie-remove {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid var(--danger); color: var(--danger);
+    border-radius: var(--radius); padding: 10px 14px; font-size: 14px; cursor: pointer;
+  }
+  .cookie-remove:hover { background: rgba(255,85,102,.14); }
+  .cookie-remove[disabled] { display: none; }
+  .hidden-file { display: none; }
+  /* MeTube section headers: large, light-weight text on a full-bleed strip. */
+  .section-title { font-size: 20px; font-weight: 300; margin: 4px -14px 10px; padding: 6px 14px; background: var(--panel-2); color: var(--text); }
+
+  /* Queue table — the MeTube-style centrepiece: one row per link */
+  .queue-scroll { overflow-x: auto; }
+  table.queue { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .queue th {
+    text-align: left; font-size: 13px; color: var(--text); padding: 6px 10px;
+    border-bottom: 3px solid var(--border); font-weight: 600; vertical-align: middle;
+  }
+  .queue td { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+  .queue tr:last-child td { border-bottom: none; }
+  .queue tbody tr:hover td { background: rgba(255,255,255,.025); }
+  .queue th.c-state, .queue td.c-state { width: 118px; white-space: nowrap; }
+  .queue th.c-result, .queue td.c-result { width: 30%; }
+  .q-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-state .st { font-weight: 700; margin-right: 6px; }
+  tr.st-done .st { color: var(--ok); }
+  tr.st-failed .st { color: var(--danger); }
+  tr.st-working .st, tr.st-working .q-state { color: var(--accent-2); }
+  tr.st-skipped .q-state, tr.st-ignored .q-state, tr.st-queued .q-state { color: var(--muted); }
+  .q-detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tr.st-failed .q-detail { color: var(--danger); }
+  tr.st-done .q-detail { color: var(--ok); }
+
   .progress-wrap { margin-top: 4px; }
-  .bar { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .3s; }
-  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .bar { height: 14px; background: var(--panel-2); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+  /* MeTube renders download progress as a solid success-green bar. */
+  .bar > div { height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+  .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
   .stats b { color: var(--text); }
   .log {
-    margin-top: 14px; background: #0b0d11; border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; height: 190px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px; color: var(--muted); white-space: pre-wrap; word-break: break-word;
+    margin-top: 12px; background: #0e1013; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 12px; height: 160px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; color: var(--muted); white-space: pre-wrap; word-break: break-word;
   }
   .log .line { padding: 1px 0; }
-  .dest {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-    padding: 11px 14px; font-size: 13px; overflow-x: auto; white-space: nowrap;
-  }
-  .dest code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--brand-2); }
-  .failed { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 13.5px;
-            background: rgba(255,176,32,.10); border: 1px solid var(--warn); }
-  .failed-head { color: var(--warn); margin-bottom: 8px; }
+  .failed { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); font-size: 13px;
+            background: rgba(255,85,102,.08); border: 1px solid var(--danger); }
+  .failed-head { color: var(--danger); margin-bottom: 8px; }
   .failed-list {
-    max-height: 120px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px; color: var(--muted); word-break: break-all; margin-bottom: 10px;
+    max-height: 110px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; color: var(--muted); word-break: break-all; margin-bottom: 10px;
   }
-  .btn.ghost { background: transparent; border: 1px solid var(--warn); color: var(--warn); padding: 10px 16px; }
-  .btn.ghost:hover { background: rgba(255,176,32,.14); }
-  .banner { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-top: 14px; }
-  .banner.err { background: rgba(255,46,81,.12); border: 1px solid var(--brand); color: var(--brand-2); }
-  .banner.ok { background: rgba(51,209,122,.12); border: 1px solid var(--ok); color: var(--ok); }
+  .banner { padding: 10px 12px; border-radius: var(--radius); font-size: 13px; margin-top: 12px; }
+  .banner.err { background: rgba(255,85,102,.1); border: 1px solid var(--danger); color: var(--danger); }
+  .banner.ok { background: rgba(63,185,100,.1); border: 1px solid var(--ok); color: var(--ok); }
   .hidden { display: none !important; }
-  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 30px; }
-  .spinner { width:16px; height:16px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+  .spinner { width:14px; height:14px; border:2px solid rgba(255,255,255,.25); border-top-color:var(--accent-2); border-radius:50%; animation:spin .7s linear infinite; display:inline-block; vertical-align:-2px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header class="topbar">
     <div class="logo"><span class="dot"></span> XHS-Downloader</div>
-    <p>Batch download XiaoHongShu / RedNote works straight to a folder on disk.</p>
+    <span class="tagline">Batch download XiaoHongShu / RedNote works straight to a folder on disk.</span>
+    <span class="spacer"></span>
+    <a href="#" id="resetBtn">Reset to defaults</a>
   </header>
 
-  <!-- Links -->
+  <!-- Add bar -->
   <div class="card">
-    <label class="block" for="links">Work links</label>
-    <textarea id="links" placeholder="Paste one or more links, separated by spaces or new lines:
+    <div class="addrow">
+      <textarea id="links" placeholder="Paste one or more links, separated by spaces or new lines:
 https://www.xiaohongshu.com/explore/xxxx?xsec_token=xxxx
 https://xhslink.com/xxxx
 https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
-    <div class="hint">Supports <code>explore</code>, <code>discovery/item</code>, <code>user/profile</code> and <code>xhslink.com</code> short links. Invalid text is ignored automatically.</div>
-  </div>
-
-  <!-- Formatting -->
-  <div class="card">
-    <div class="section-title">🗂️ File naming <small>controls how files are named inside each link's folder</small></div>
-
-    <div class="field" style="margin-bottom:18px;">
-      <label class="block">Saving to</label>
-      <div class="dest"><code id="downloadDir">…</code></div>
-      <div class="hint">Every link gets its own folder here, named after the link. A link whose
-        folder already has files is skipped. Set <code>XHS_WEBUI_DOWNLOAD_DIR</code> to save
-        somewhere else.</div>
+      <button class="btn" id="startBtn">⚡ Start batch download</button>
     </div>
-
-    <div class="field" style="margin-bottom:18px;">
-      <label class="block">File name format <small style="color:var(--muted);font-weight:400;">(click to add fields — order matters, click again to remove)</small></label>
-      <div class="chips" id="fieldChips"></div>
-      <div class="preview" id="namePreviewWrap">Example file name: <code id="namePreview"></code></div>
-    </div>
-
-    <div class="grid">
-      <div class="field">
-        <label class="block" for="date_format">Date format</label>
-        <select id="date_format"></select>
-        <div class="hint">Used by the publish time &amp; update time fields.</div>
-      </div>
-      <div class="field">
-        <label class="block" for="image_format">Image format</label>
-        <select id="image_format">
-          <option>JPEG</option><option>PNG</option><option>WEBP</option>
-          <option>AUTO</option><option>HEIC</option><option>AVIF</option>
-        </select>
-      </div>
-      <div class="field">
-        <label class="block" for="video_preference">Video quality preference</label>
-        <select id="video_preference">
-          <option value="resolution">Resolution first</option>
-          <option value="bitrate">Bitrate first</option>
-          <option value="size">File size first</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="toggles" style="margin-top:18px;">
-      <label class="switch"><input type="checkbox" id="write_mtime"><span class="track"></span> Set file time to publish date</label>
-      <label class="switch"><input type="checkbox" id="include_metadata"><span class="track"></span> Include metadata.json</label>
-      <label class="switch"><input type="checkbox" id="overwrite"><span class="track"></span> Re-download links already saved</label>
-    </div>
-  </div>
-
-  <!-- What to download -->
-  <div class="card">
-    <div class="section-title">⬇️ What to download</div>
-    <div class="toggles">
-      <label class="switch"><input type="checkbox" id="image_download" checked><span class="track"></span> Images &amp; photo albums</label>
-      <label class="switch"><input type="checkbox" id="video_download" checked><span class="track"></span> Videos</label>
-      <label class="switch"><input type="checkbox" id="live_download"><span class="track"></span> Live photos (motion)</label>
+    <div class="hint">
+      Supports <code>explore</code>, <code>discovery/item</code>, <code>user/profile</code> and <code>xhslink.com</code> short links.
+      Invalid text is ignored automatically. Saving to <code id="downloadDir">…</code> — one folder per link;
+      set <code>XHS_WEBUI_DOWNLOAD_DIR</code> to save somewhere else.
     </div>
 
     <details class="adv">
-      <summary>Advanced (Cookie &amp; proxy)</summary>
+      <summary>⚙ Options <small>— file naming · cookie &amp; proxy</small></summary>
       <div class="adv-body">
-        <div class="field">
-          <label class="block" for="cookieFile">Upload cookies.txt</label>
-          <div class="cookie-file">
-            <input type="file" id="cookieFile" accept=".txt,text/plain" aria-describedby="cookieFileHint cookieFileStatus" />
-            <button type="button" class="btn" id="removeCookiesBtn" disabled>Remove cookies</button>
+        <div>
+          <div class="group-label">File naming <small>— click to add fields, order matters</small></div>
+          <div class="chips" id="fieldChips"></div>
+          <div class="preview" id="namePreviewWrap">Example file name: <code id="namePreview"></code></div>
+        </div>
+
+        <div>
+          <div class="grid">
+            <div class="field-group" title="Used by the publish time &amp; update time fields.">
+              <label for="date_format">Date</label>
+              <select id="date_format"></select>
+            </div>
+            <div class="field-group">
+              <label for="image_format">Images</label>
+              <select id="image_format">
+                <option>AUTO</option><option>PNG</option><option>WEBP</option>
+                <option>HEIC</option><option>AVIF</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="video_preference">Video</label>
+              <select id="video_preference">
+                <option value="resolution">Resolution first</option>
+                <option value="bitrate">Bitrate first</option>
+                <option value="size">File size first</option>
+              </select>
+            </div>
           </div>
+        </div>
+
+        <div class="toggles">
+          <label class="switch"><input type="checkbox" id="overwrite"><span class="track"></span> Re-download links already saved</label>
+        </div>
+
+        <div>
+          <div class="group-label">Cookies</div>
+          <div class="cookie-controls">
+            <button type="button" class="cookie-upload" id="cookieFileBtn">⬆ Upload cookies.txt</button>
+            <button type="button" class="cookie-remove" id="removeCookiesBtn" disabled title="Remove cookies" aria-label="Remove cookies"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+          </div>
+          <input type="file" id="cookieFile" accept=".txt,text/plain" class="hidden-file" aria-describedby="cookieFileHint cookieFileStatus" />
           <div class="hint" id="cookieFileHint">Export XiaoHongShu / RedNote cookies in Netscape format (up to 1 MiB).
-            The file takes precedence over the pasted Cookie below. Active until you remove it or reload this page.</div>
-          <div class="hint" id="cookieFileStatus" role="status" aria-live="polite">No cookies.txt loaded.</div>
+            This is the only way cookies reach the engine — there is no paste field. Active until
+            you remove it or reload this page.</div>
+          <div class="hint" id="cookieFileStatus" role="status" aria-live="polite">No cookies configured</div>
         </div>
-        <div class="field">
-          <label class="block" for="cookie">Cookie <small style="color:var(--muted);font-weight:400;">optional — improves quality for restricted/high-res content</small></label>
-          <input type="text" id="cookie" placeholder="web_session=...; a1=...; ..." />
-          <div class="hint">Saved in this browser so you don't have to paste it again. If it
-            includes <code>web_session</code>, that is your XiaoHongShu login — high-resolution
-            video does not need it, so a logged-out cookie is enough.</div>
-        </div>
-        <div class="field">
-          <label class="block" for="proxy">Proxy <small style="color:var(--muted);font-weight:400;">optional</small></label>
-          <input type="text" id="proxy" placeholder="http://127.0.0.1:7890" />
+
+        <div class="field-group">
+          <label for="proxy">Proxy</label>
+          <input type="text" id="proxy" placeholder="http://127.0.0.1:7890 — optional" />
         </div>
       </div>
     </details>
   </div>
 
-  <button class="btn" id="startBtn">⚡ Start batch download</button>
+  <!-- Queue: one row per link, MeTube-style -->
+  <div class="card hidden" id="queueCard">
+    <div class="queue-scroll">
+      <table class="queue">
+        <thead>
+          <tr><th class="c-state">Status</th><th>Link</th><th class="c-result">Result</th></tr>
+        </thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+    </div>
+  </div>
 
   <!-- Progress -->
-  <div class="card hidden" id="progressCard" style="margin-top:20px;">
+  <div class="card hidden" id="progressCard">
     <div class="section-title" id="progressTitle">Processing…</div>
     <div class="progress-wrap">
       <div class="bar"><div id="barFill"></div></div>
@@ -244,7 +308,7 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
         <span>Progress: <b id="stProgress">0 / 0</b></span>
         <span>Saved: <b id="stSuccess" style="color:var(--ok)">0</b></span>
         <span>Skipped: <b id="stSkipped">0</b></span>
-        <span>Failed: <b id="stFailed" style="color:var(--brand-2)">0</b></span>
+        <span>Failed: <b id="stFailed" style="color:var(--danger)">0</b></span>
       </div>
     </div>
     <div class="log" id="log"></div>
@@ -260,7 +324,7 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
   <footer>
     Powered by the <a href="https://github.com/JoeanAmier/XHS-Downloader" target="_blank" rel="noopener">XHS-Downloader</a> engine ·
     For personal, authorised use only.<br />
-    Your options are remembered in this browser · <a href="#" id="resetBtn">Reset to defaults</a>
+    Your options are remembered in this browser.
   </footer>
 </div>
 
@@ -283,24 +347,27 @@ const DATE_FORMATS = [
   ["day_first","31-01-2024"],
   ["month_first","01-31-2024"],
 ];
-// Stand-in values used to render the live file-name example.
+// Stand-in values used to render the live file-name example: a plausible,
+// real-looking note rather than lorem ipsum.
 const SAMPLE_VALUES = {
-  author: "Alice", author_id: "5f3ab1c9", title: "Autumn-in-Kyoto",
-  description: "A short caption", id: "65a1b2c3d4", type: "Image",
-  tags: "travel", likes: "1024", collections: "256", comments: "32", shares: "8",
+  author: "柴柴在东京", author_id: "5f8a2c1b4e6d7a8f90b1c2d3",
+  title: "京都の紅葉🍁完全ガイド",
+  description: "All spots shot in person — save this list📷",
+  id: "65a1b2c3d4e5f60718293a", type: "Image",
+  tags: "京都 红叶 autumn 旅行", likes: "2431", collections: "187",
+  comments: "96", shares: "43",
 };
 const DEFAULT_FIELDS = ["publish_time","author","title"];
 
 // Options remembered in this browser between sessions, by input id. The pasted
 // links are deliberately not saved: their xsec_token is dated and goes stale.
-const TEXT_SETTINGS = ["date_format","image_format","video_preference","cookie","proxy"];
-const TOGGLE_SETTINGS = ["write_mtime","include_metadata","overwrite",
-                         "image_download","video_download","live_download"];
+const TEXT_SETTINGS = ["date_format","image_format","video_preference","proxy"];
+const TOGGLE_SETTINGS = ["overwrite"];
 // A saved value is only restored if it is still on offer, so a stale entry from
 // an older build cannot leave a <select> showing nothing.
 const CHOICES = {
   date_format: DATE_FORMATS.map(([key]) => key),
-  image_format: ["JPEG","PNG","WEBP","AUTO","HEIC","AVIF"],
+  image_format: ["AUTO","PNG","WEBP","HEIC","AVIF"],
   video_preference: ["resolution","bitrate","size"],
 };
 // v2: v1 held folder_name / author_archive, which no longer exist.
@@ -378,20 +445,33 @@ function collectOptions() {
   const options = { links: $("links").value, name_fields: selected };
   TEXT_SETTINGS.forEach((id) => { options[id] = $(id).value; });
   TOGGLE_SETTINGS.forEach((id) => { options[id] = $(id).checked; });
-  if (cookieFileText) {
-    options.cookies_txt = cookieFileText;
-    options.cookie = "";
-  }
+  // Not optional in this UI: images, videos and live photos are always
+  // downloaded, file mtimes always follow the publish date, and every work
+  // gets a metadata.json. Sent on every job instead of offered as toggles.
+  options.image_download = true;
+  options.video_download = true;
+  options.live_download = true;
+  options.write_mtime = true;
+  options.include_metadata = true;
+  if (cookieFileText) options.cookies_txt = cookieFileText;
   return options;
 }
 
 function setCookieFile(content, count) {
   cookieFileText = content;
-  $("cookie").disabled = !!content;
+  // MeTube-style: the upload button's own background reflects the status.
+  const up = $("cookieFileBtn");
+  up.textContent = content ? "⬆ Replace cookies.txt" : "⬆ Upload cookies.txt";
+  if (content) up.classList.add("active");
+  else up.classList.remove("active");
   $("removeCookiesBtn").disabled = !content;
   $("cookieFileStatus").textContent = content
-    ? `Cookies active: ${count} XiaoHongShu / RedNote cookie(s). Choose another file to replace.`
-    : "No cookies.txt loaded.";
+    ? (count > 0
+        ? `✓ ${count} cookies active — use Replace to swap the file`
+        : "cookies.txt loaded, but no XiaoHongShu cookies found")
+    : "No cookies configured";
+  if (count > 0) $("cookieFileStatus").classList.add("ok");
+  else $("cookieFileStatus").classList.remove("ok");
 }
 
 async function importCookieFile() {
@@ -450,7 +530,6 @@ async function showDownloadDir() {
 
 function saveSettings() {
   const { links, cookies_txt, ...settings } = collectOptions();
-  settings.cookie = $("cookie").value;
   // Storage is unavailable in private mode and can be over quota; the UI still
   // works without persistence, so a failure here is not worth surfacing.
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
@@ -503,6 +582,43 @@ function fmtSize(bytes) {
   return n.toFixed(n < 10 && i > 0 ? 1 : 0) + " " + u[i];
 }
 
+// ---- queue table (one row per link, MeTube-style) ---- //
+
+const QUEUE_STATE = {
+  queued:  { icon: "·", label: "waiting" },
+  working: { icon: "",  label: "working" },
+  done:    { icon: "✓", label: "done" },
+  skipped: { icon: "–", label: "skipped" },
+  failed:  { icon: "✕", label: "failed" },
+  ignored: { icon: "…", label: "ignored" },
+};
+
+function queueRowHtml(e) {
+  const meta = QUEUE_STATE[e.state] || QUEUE_STATE.queued;
+  const spinner = e.state === "working" ? '<span class="spinner"></span> ' : "";
+  let detail = e.detail || "";
+  if (e.state === "done") detail = `${e.files} file(s) · ${fmtSize(e.size)}`;
+  return (
+    `<tr class="st-${e.state}">` +
+    `<td class="c-state"><span class="st">${spinner}${meta.icon}</span>${meta.label}</td>` +
+    `<td class="q-link" title="${escapeHtml(e.link)}">${escapeHtml(e.link)}</td>` +
+    `<td class="q-detail" title="${escapeHtml(detail)}">${escapeHtml(detail)}</td>` +
+    `</tr>`
+  );
+}
+
+function renderQueue(j) {
+  const entries = j.links || [];
+  const card = $("queueCard");
+  if (!entries.length) {
+    card.classList.add("hidden");
+    $("queueBody").innerHTML = "";
+    return;
+  }
+  card.classList.remove("hidden");
+  $("queueBody").innerHTML = entries.map(queueRowHtml).join("");
+}
+
 async function start() {
   if (importingCookies) return;
   const opts = collectOptions();
@@ -552,6 +668,7 @@ async function poll(jobId) {
     $("stSuccess").textContent = j.success;
     $("stSkipped").textContent = j.skipped;
     $("stFailed").textContent = j.failed;
+    renderQueue(j);
 
     const log = $("log");
     log.innerHTML = (j.logs || []).map(l => `<div class="line">${escapeHtml(l)}</div>`).join("");
@@ -588,6 +705,7 @@ function done(j) {
   $("resultBanner").innerHTML =
     `<div class="banner ok">${parts.join(" · ")}<br />` +
     `<span style="opacity:.8">in <code>${escapeHtml(j.output_dir)}</code></span></div>`;
+  renderQueue(j);
   renderFailed(j);
   running = false;
   syncStartBtn();
@@ -606,6 +724,7 @@ function escapeHtml(s) {
 
 $("startBtn").onclick = start;
 $("cookieFile").onchange = importCookieFile;
+$("cookieFileBtn").onclick = () => $("cookieFile").click();
 $("removeCookiesBtn").onclick = removeCookieFile;
 $("resetBtn").onclick = (e) => { e.preventDefault(); resetSettings(); };
 $("retryBtn").onclick = () => {

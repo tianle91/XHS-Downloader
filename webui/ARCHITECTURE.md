@@ -61,7 +61,7 @@ Browser                         webui/app.py                         source.XHS
   │                                  │    xhs.explore.time_format = …     │
   │  GET /api/jobs/{id}  (poll 1s)   │    for token in text.split():      │
   │◄──── {status, done/total, logs,  │      folder = DOWNLOAD_DIR /       │
-  │       skipped, failed_links}     │               folder_for_link(token)│
+  │       links[], failed_links}     │               folder_for_link(token)│
   │                                  │      if folder has media: skip ────┼─ no request
   │                                  │      extract_links(token) ────────►│  regex parse,
   │                                  │      if none: prose, total -= 1    │  resolve short link
@@ -131,6 +131,12 @@ ever learns *where* they went.
   offer to re-submit them as a new job. Reported as pasted, so a retry
   re-submits exactly what the user gave. This is a level above the engine's own
   `max_retry`, already exhausted by this point.
+- **`Job.links`** — one `LinkEntry` per pasted token, in paste order:
+  `{link, state, detail, files, size}` with `state` walking
+  `queued → working → done | skipped | failed | ignored`. This is the queue
+  table the browser renders (one row per link, MeTube-style); it is derived
+  from the same per-token loop that maintains the aggregate counters, so the
+  two views cannot disagree.
 - **Settings persistence lives entirely in the browser.** `index.html` writes the
   form to `localStorage` under `xhs-webui-settings-v2` on every change and
   restores it on load; the server is stateless and never sees it. Values are

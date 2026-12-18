@@ -69,19 +69,16 @@ class El {
 
 const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
-                  "links","image_format","video_preference",
-                  "write_mtime","include_metadata","image_download",
-                  "video_download","live_download","cookie","proxy","progressCard",
+                  "links","image_format","video_preference","proxy","progressCard",
                   "resultBanner","log","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
-                  "cookieFile","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
+                  "queueCard","queueBody",
+                  "cookieFile","cookieFileBtn","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
-DOM.image_format.value = "JPEG";
+DOM.image_format.value = "AUTO";
 DOM.video_preference.value = "resolution";
-DOM.image_download.checked = true;
-DOM.video_download.checked = true;
 
 const _store = __SEED__;
 const KEY = "xhs-webui-settings-v2";
@@ -103,7 +100,7 @@ const preview = () => DOM.namePreviewWrap._classes.has("warn")
   ? DOM.namePreviewWrap.textContent : DOM.namePreview.textContent;
 
 check("default preview uses _ separator and dotted time",
-  preview() === "2024-01-31_18.30.45_Alice_Autumn-in-Kyoto.jpg", preview());
+  preview() === "2024-01-31_18.30.45_柴柴在东京_京都の紅葉🍁完全ガイド.jpg", preview());
 
 // Deselect all three defaults -- the old code snapped back to defaults here.
 clickChip("Publish time"); clickChip("Author name"); clickChip("Title");
@@ -115,26 +112,25 @@ check("empty selection disables start", DOM.startBtn.disabled === true);
 clickChip("Title"); clickChip("Publish time");
 check("title can be selected first", JSON.stringify(selected) === '["title","publish_time"]', JSON.stringify(selected));
 check("start re-enabled", DOM.startBtn.disabled === false);
-check("preview reflects new order", preview() === "Autumn-in-Kyoto_2024-01-31_18.30.45.jpg", preview());
+check("preview reflects new order", preview() === "京都の紅葉🍁完全ガイド_2024-01-31_18.30.45.jpg", preview());
 
 DOM.date_format.value = "date_compact";
 DOM.date_format.fire("change");
-check("date format applies to preview", preview() === "Autumn-in-Kyoto_20240131.jpg", preview());
+check("date format applies to preview", preview() === "京都の紅葉🍁完全ガイド_20240131.jpg", preview());
 check("date format is sent to the API", collectOptions().date_format === "date_compact");
 check("date select populated", DOM.date_format.children.length === 8);
 
 // Persistence: editing any watched input writes through to localStorage.
-DOM.cookie.value = "a1=xyz; web_session=secret"; DOM.cookie.fire("input");
-DOM.live_download.checked = true; DOM.live_download.fire("change");
+DOM.overwrite.checked = true; DOM.overwrite.fire("change");
 DOM.proxy.value = "http://127.0.0.1:7890"; DOM.proxy.fire("input");
 
 const saved = JSON.parse(localStorage.getItem(KEY) || "null");
 check("settings were persisted", saved !== null);
 check("chip order persisted", JSON.stringify(saved.name_fields) === '["title","publish_time"]');
 check("date format persisted", saved.date_format === "date_compact");
-check("toggle persisted", saved.live_download === true);
-check("cookie persisted verbatim", saved.cookie === "a1=xyz; web_session=secret");
+check("toggle persisted", saved.overwrite === true);
 check("links are NOT persisted", !("links" in saved), Object.keys(saved).join(","));
+check("no cookie field is persisted", !("cookie" in saved), Object.keys(saved).join(","));
 
 const snapshot = localStorage.getItem(KEY);
 
@@ -151,10 +147,8 @@ const preview = () => DOM.namePreview.textContent;
 check("chip order restored", JSON.stringify(selected) === '["title","publish_time"]', JSON.stringify(selected));
 check("date format restored", DOM.date_format.value === "date_compact", DOM.date_format.value);
 check("text input restored", DOM.proxy.value === "http://127.0.0.1:7890", DOM.proxy.value);
-check("cookie restored", DOM.cookie.value === "a1=xyz; web_session=secret");
-check("toggle restored", DOM.live_download.checked === true);
-check("unsaved toggle keeps markup default", DOM.image_download.checked === true);
-check("preview rebuilt from restored state", preview() === "Autumn-in-Kyoto_20240131.jpg", preview());
+check("toggle restored", DOM.overwrite.checked === true);
+check("preview rebuilt from restored state", preview() === "京都の紅葉🍁完全ガイド_20240131.jpg", preview());
 check("restored state re-enables start", DOM.startBtn.disabled === false);
 return JSON.stringify({ log: out });
 """
@@ -162,7 +156,7 @@ return JSON.stringify({ log: out });
 RUN3 = """
 check("stale select value ignored", DOM.date_format.value === "datetime", DOM.date_format.value);
 check("unknown name field dropped", JSON.stringify(selected) === '["title"]', JSON.stringify(selected));
-check("corrupt entry does not break boot", DOM.image_format.value === "JPEG", DOM.image_format.value);
+check("corrupt entry does not break boot", DOM.image_format.value === "AUTO", DOM.image_format.value);
 return JSON.stringify({ log: out });
 """
 
@@ -209,10 +203,28 @@ finish(false, "Nothing was downloaded.");
 renderFailed({ failed_links: bad });
 check("total failure still offers retry", !hidden("failedBox"));
 
-// The overwrite toggle reaches the API.
+// The queue table shows one row per link, with per-row state.
+done(job({ links: [
+  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", detail: "", files: 5, size: 2048 },
+  { link: "https://xhslink.com/bbb", state: "failed", detail: "error_code=300031", files: 0, size: 0 },
+  { link: "hello prose", state: "ignored", detail: "not a XiaoHongShu link", files: 0, size: 0 },
+]}));
+check("queue shows one row per link", (DOM.queueBody.innerHTML.match(/<tr/g) || []).length === 3);
+check("queue rows carry their state", DOM.queueBody.innerHTML.indexOf("st-failed") !== -1 &&
+                                       DOM.queueBody.innerHTML.indexOf("st-ignored") !== -1);
+check("failed queue row explains itself", DOM.queueBody.innerHTML.indexOf("error_code=300031") !== -1);
+check("done queue row shows file stats", DOM.queueBody.innerHTML.indexOf("5 file(s)") !== -1);
+check("queue is visible when it has rows", !hidden("queueCard"));
+done(job({}));  // no per-link data -> no queue
+check("queue hides without rows", hidden("queueCard") && DOM.queueBody.innerHTML === "");
+
+// The overwrite toggle reaches the API; the always-on behaviours are sent on.
 DOM.overwrite.checked = true;
 check("overwrite is sent to the API", collectOptions().overwrite === true);
 const sent = collectOptions();
+check("always-on options are sent on",
+  sent.write_mtime === true && sent.include_metadata === true &&
+  sent.image_download === true && sent.video_download === true && sent.live_download === true);
 check("removed options are not sent",
   !("folder_name" in sent) && !("author_archive" in sent) && !("folder_mode" in sent),
   Object.keys(sent).join(","));
@@ -221,24 +233,27 @@ return JSON.stringify({ log: out });
 
 
 RUN5 = """
-DOM.cookie.value = "a1=manual";
 setCookieFile("exported-cookie-content", 3);
 check("imported cookies sent to jobs", collectOptions().cookies_txt === "exported-cookie-content");
-check("file overrides manual cookie", collectOptions().cookie === "");
-check("manual field disabled while file is active", DOM.cookie.disabled);
+check("no cookie string is sent", !("cookie" in collectOptions()));
 check("remove enabled for active file", !DOM.removeCookiesBtn.disabled);
+check("upload button goes green while cookies are active", DOM.cookieFileBtn._classes.has("active"));
+check("upload button says Replace", DOM.cookieFileBtn.textContent.includes("Replace"));
 check("active cookie count shown", DOM.cookieFileStatus.textContent.includes("3"));
+check("active cookies turn the status green", DOM.cookieFileStatus._classes.has("ok"));
 saveSettings();
 const saved = JSON.parse(localStorage.getItem(KEY));
 check("uploaded file is not persisted", !("cookies_txt" in saved));
-check("manual cookie preserved separately", saved.cookie === "a1=manual");
+check("cookie never reaches storage", !("cookie" in saved), Object.keys(saved).join(","));
 importingCookies = true;
 syncStartBtn();
 check("cannot start or retry while import is pending", DOM.startBtn.disabled && DOM.retryBtn.disabled);
 removeCookieFile();
 check("remove discards file contents", !("cookies_txt" in collectOptions()));
-check("remove restores manual cookie", collectOptions().cookie === "a1=manual" && !DOM.cookie.disabled);
-check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies.txt loaded.");
+check("remove disables the remove button", DOM.removeCookiesBtn.disabled);
+check("remove resets the upload button", !DOM.cookieFileBtn._classes.has("active") && DOM.cookieFileBtn.textContent.includes("Upload"));
+check("remove resets status", DOM.cookieFileStatus.textContent === "No cookies configured");
+check("remove clears the green status", !DOM.cookieFileStatus._classes.has("ok"));
 check("remove restores start button", !DOM.startBtn.disabled);
 return JSON.stringify({ log: out });
 """
@@ -313,7 +328,7 @@ stale = json.dumps({"name_fields": ["title", "no_such_field"], "date_format": "%
                     "proxy": 42, "image_format": "GIF"})
 boot("boot 3: storage holds stale/corrupt values from an older build", RUN3, {KEY: stale})
 boot("boot 4: failed links, retry and skip reporting", RUN4, {})
-boot("boot 5: cookie import, removal and persistence", RUN5, {})
+boot("boot 5: cookie import, removal and non-persistence", RUN5, {})
 
 # Optional Node check for async file reads/fetches; the JXA runner above checks
 # synchronous page behavior without requiring Node.
