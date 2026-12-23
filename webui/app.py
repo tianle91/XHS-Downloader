@@ -134,6 +134,11 @@ class LinkEntry:
     files: int = 0
     size: int = 0
     logs: deque[str] = field(default_factory=lambda: deque(maxlen=MAX_LOG_LINES))
+    updated_at: float = 0.0
+
+    def set_state(self, state: str) -> None:
+        self.state = state
+        self.updated_at = time.monotonic()
 
     def public(self) -> dict:
         return {**vars(self), "logs": list(self.logs)}
@@ -208,6 +213,7 @@ class _LogCapture:
             self.job.logs.append(message)
             if self.entry is not None:
                 self.entry.logs.append(message)
+                self.entry.updated_at = time.monotonic()
 
 
 # --------------------------------------------------------------------------- #
@@ -474,13 +480,13 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     # links costs no redirect requests at all.
                     if not options.overwrite and _has_media(folder):
                         job.skipped += 1
-                        entry.state = "skipped"
                         entry.detail = f"{folder.name} already has files"
+                        entry.set_state("skipped")
                         capture.write(f"Skipping {token}: {folder.name} already has files")
                         job.done += 1
                         continue
 
-                    entry.state = "working"
+                    entry.set_state("working")
                     resolved = await xhs.extract_links(token)
                     if not resolved:
                         if looks_like_xhs_link(token):
@@ -489,16 +495,16 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                             # Count as failed (Retry can re-submit it).
                             job.failed += 1
                             job.failed_links.append(token)
-                            entry.state = "failed"
                             entry.detail = await _unresolved_link_detail(xhs, token)
+                            entry.set_state("failed")
                             capture.write(f"Failed {token}: {entry.detail}")
                             job.done += 1
                         else:
                             # Prose pasted alongside the URLs is normal, so drop
                             # it from the denominator rather than fail it.
                             job.total -= 1
-                            entry.state = "ignored"
                             entry.detail = "not a XiaoHongShu link"
+                            entry.set_state("ignored")
                             capture.write(
                                 f"Ignoring {token}: not a XiaoHongShu link"
                             )
@@ -531,8 +537,6 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     # mode to look for if a whole batch starts "failing".
                     valid = [item for item in (result or []) if item and item.get("作品ID")]
                     if valid:
-                        job.success += 1
-                        entry.state = "done"
                         if options.include_metadata:
                             _write_metadata(folder, valid)
                         # Walks the folder and stats every file: off the event
@@ -542,8 +546,10 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                         entry.size = size
                         job.file_count += count
                         job.size_bytes += size
+                        job.success += 1
+                        entry.set_state("done")
                     else:
-                        entry.state = "failed"
+                        entry.set_state("failed")
                         entry.detail = entry.detail or "no media found for this link"
                         # The pasted link, not the resolved one: retry re-submits
                         # exactly what the user gave us.

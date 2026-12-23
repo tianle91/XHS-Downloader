@@ -51,3 +51,5 @@ class JobErrorsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["logs"][0], f"Engine output for {links[0]}")
         self.assertIn("embedded note data", first["logs"][1])
         self.assertEqual(second["logs"], [f"Engine output for {links[1]}"])
+        self.assertGreater(first["updated_at"], 0)
+        self.assertGreater(second["updated_at"], first["updated_at"])
