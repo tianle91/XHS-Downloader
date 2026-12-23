@@ -17,12 +17,13 @@ class JobErrorsTest(unittest.IsolatedAsyncioTestCase):
         ]
         engine = MagicMock()
         engine.extract_links = AsyncMock(side_effect=[[url] for url in links])
-        engine.extract = AsyncMock(
-            side_effect=[
-                JSONDecodeError("Expecting value", "", 0),
-                [{"作品ID": "second"}],
-            ]
-        )
+        async def extract(url, *_args):
+            engine.print.func.write(f"Engine output for {url}")
+            if url == links[0]:
+                raise JSONDecodeError("Expecting value", "", 0)
+            return [{"作品ID": "second"}]
+
+        engine.extract = AsyncMock(side_effect=extract)
         context = MagicMock()
         context.__aenter__ = AsyncMock(return_value=engine)
         context.__aexit__ = AsyncMock(return_value=False)
@@ -46,3 +47,7 @@ class JobErrorsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Cookie", message)
         self.assertIn("JSONDecodeError", message)
         self.assertEqual(engine.extract.await_count, 2)
+        first, second = job.public()["links"]
+        self.assertEqual(first["logs"][0], f"Engine output for {links[0]}")
+        self.assertIn("embedded note data", first["logs"][1])
+        self.assertEqual(second["logs"], [f"Engine output for {links[1]}"])

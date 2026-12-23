@@ -156,13 +156,15 @@
   .section-title { font-size: 20px; font-weight: 300; margin: 4px -14px 10px; padding: 6px 14px; background: var(--panel-2); color: var(--text); }
 
   /* Queue table — the MeTube-style centrepiece: one row per link */
-  .queue-scroll { overflow-x: auto; }
-  table.queue { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .queue-scroll { max-height: min(55vh, 32rem); overflow: auto; margin-top: 12px; }
+  .queue-scroll, .log { overscroll-behavior: contain; }
+  table.queue { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 420px; }
   .queue th {
     text-align: left; font-size: 13px; color: var(--text); padding: 6px 10px;
     border-bottom: 3px solid var(--border); font-weight: 600; vertical-align: middle;
+    position: sticky; top: 0; z-index: 1; background: var(--panel);
   }
-  .queue td { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+  .queue td { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
   .queue tr:last-child td { border-bottom: none; }
   .queue tbody tr:hover td { background: rgba(255,255,255,.025); }
   .queue th.c-state, .queue td.c-state { width: 118px; white-space: nowrap; }
@@ -184,11 +186,10 @@
   .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
   .stats b { color: var(--text); }
   .log {
-    margin-top: 12px; background: #0e1013; border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 10px 12px; height: 160px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin: 6px 0 2px; background: #0e1013; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 6px 8px; max-height: 120px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11.5px; color: var(--muted); white-space: pre-wrap; word-break: break-word;
   }
-  .log .line { padding: 1px 0; }
   .failed { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); font-size: 13px;
             background: rgba(255,85,102,.08); border: 1px solid var(--danger); }
   .failed-head { color: var(--danger); margin-bottom: 8px; }
@@ -287,18 +288,6 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
     </details>
   </div>
 
-  <!-- Queue: one row per link, MeTube-style -->
-  <div class="card hidden" id="queueCard">
-    <div class="queue-scroll">
-      <table class="queue">
-        <thead>
-          <tr><th class="c-state">Status</th><th>Link</th><th class="c-result">Result</th></tr>
-        </thead>
-        <tbody id="queueBody"></tbody>
-      </table>
-    </div>
-  </div>
-
   <!-- Progress -->
   <div class="card hidden" id="progressCard">
     <div class="section-title" id="progressTitle">Processing…</div>
@@ -311,7 +300,14 @@ https://www.xiaohongshu.com/discovery/item/xxxx?xsec_token=xxxx"></textarea>
         <span>Failed: <b id="stFailed" style="color:var(--danger)">0</b></span>
       </div>
     </div>
-    <div class="log" id="log"></div>
+    <div class="queue-scroll hidden" id="queueCard" tabindex="0" role="region" aria-label="Link status">
+      <table class="queue">
+        <thead>
+          <tr><th class="c-state">Status</th><th>Link</th><th class="c-result">Result</th></tr>
+        </thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+    </div>
     <div id="resultBanner"></div>
 
     <div class="failed hidden" id="failedBox">
@@ -572,7 +568,6 @@ renderChips();
 watchSettings();
 showDownloadDir();
 
-let pollTimer = null;
 let retryLinks = [];
 
 function fmtSize(bytes) {
@@ -593,30 +588,56 @@ const QUEUE_STATE = {
   ignored: { icon: "…", label: "ignored" },
 };
 
-function queueRowHtml(e) {
-  const meta = QUEUE_STATE[e.state] || QUEUE_STATE.queued;
-  const spinner = e.state === "working" ? '<span class="spinner"></span> ' : "";
-  let detail = e.detail || "";
-  if (e.state === "done") detail = `${e.files} file(s) · ${fmtSize(e.size)}`;
-  return (
-    `<tr class="st-${e.state}">` +
-    `<td class="c-state"><span class="st">${spinner}${meta.icon}</span>${meta.label}</td>` +
-    `<td class="q-link" title="${escapeHtml(e.link)}">${escapeHtml(e.link)}</td>` +
-    `<td class="q-detail" title="${escapeHtml(detail)}">${escapeHtml(detail)}</td>` +
-    `</tr>`
-  );
-}
-
 function renderQueue(j) {
   const entries = j.links || [];
-  const card = $("queueCard");
+  const queue = $("queueCard");
+  const body = $("queueBody");
   if (!entries.length) {
-    card.classList.add("hidden");
-    $("queueBody").innerHTML = "";
+    queue.classList.add("hidden");
+    body.innerHTML = "";
     return;
   }
-  card.classList.remove("hidden");
-  $("queueBody").innerHTML = entries.map(queueRowHtml).join("");
+  if (body.rows.length !== entries.length) {
+    body.innerHTML = entries.map((entry, i) => `
+      <tr id="queueRow${i}">
+        <td class="c-state q-state" id="queueState${i}"></td>
+        <td>
+          <div class="q-link" title="${escapeHtml(entry.link)}">${escapeHtml(entry.link)}</div>
+          <div class="log hidden" id="queueLog${i}" tabindex="0" role="region"
+               aria-label="Console output for link ${i + 1}"></div>
+        </td>
+        <td class="q-detail" id="queueDetail${i}"></td>
+      </tr>`).join("");
+  }
+  queue.classList.remove("hidden");
+  entries.forEach((entry, i) => {
+    const meta = QUEUE_STATE[entry.state] || QUEUE_STATE.queued;
+    const row = $("queueRow" + i);
+    if (row.className !== "st-" + entry.state) {
+      row.className = "st-" + entry.state;
+      const spinner = entry.state === "working" ? '<span class="spinner"></span>' : "";
+      $("queueState" + i).innerHTML = `<span class="st">${spinner}${meta.icon}</span>${meta.label}`;
+    }
+
+    const detail = $("queueDetail" + i);
+    const result = entry.state === "done"
+      ? `${entry.files} file(s) · ${fmtSize(entry.size)}`
+      : entry.detail || "";
+    if (detail.textContent !== result) {
+      detail.textContent = result;
+      detail.title = result;
+    }
+
+    const log = $("queueLog" + i);
+    const output = (entry.logs || []).join("\n");
+    if (output) log.classList.remove("hidden");
+    else log.classList.add("hidden");
+    if (log.textContent !== output) {
+      const follow = log.scrollHeight - log.clientHeight - log.scrollTop <= 2;
+      log.textContent = output;
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
+  });
 }
 
 async function start() {
@@ -630,7 +651,9 @@ async function start() {
   $("progressCard").classList.remove("hidden");
   $("failedBox").classList.add("hidden");
   $("resultBanner").innerHTML = "";
-  $("log").innerHTML = "";
+  renderQueue({});
+  $("stProgress").textContent = "0 / 0";
+  for (const id of ["stSuccess", "stSkipped", "stFailed"]) $(id).textContent = 0;
   $("barFill").style.width = "0%";
   $("progressTitle").innerHTML = '<span class="spinner"></span> Processing…';
   $("progressCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -649,7 +672,6 @@ async function start() {
       );
     }
     const { job_id } = await res.json();
-    pollTimer = setInterval(() => poll(job_id), 1000);
     poll(job_id);
   } catch (e) {
     finish(false, e.message);
@@ -668,16 +690,18 @@ async function poll(jobId) {
     $("stSuccess").textContent = j.success;
     $("stSkipped").textContent = j.skipped;
     $("stFailed").textContent = j.failed;
-    renderQueue(j);
-
-    const log = $("log");
-    log.innerHTML = (j.logs || []).map(l => `<div class="line">${escapeHtml(l)}</div>`).join("");
-    log.scrollTop = log.scrollHeight;
-
-    if (j.status === "done") { clearInterval(pollTimer); done(j); }
-    else if (j.status === "error") { clearInterval(pollTimer); finish(false, j.error); renderFailed(j); }
+    if (j.status === "done") {
+      done(j);
+    } else {
+      renderQueue(j);
+      if (j.status === "error") {
+        finish(false, j.error);
+        renderFailed(j);
+      } else {
+        setTimeout(() => poll(jobId), 1000);
+      }
+    }
   } catch (e) {
-    clearInterval(pollTimer);
     finish(false, e.message);
   }
 }

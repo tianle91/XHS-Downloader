@@ -27,7 +27,7 @@ import tempfile
 import time
 from collections import deque
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from json import JSONDecodeError, dump
 from os import getenv
 from pathlib import Path
@@ -133,6 +133,10 @@ class LinkEntry:
     detail: str = ""
     files: int = 0
     size: int = 0
+    logs: deque[str] = field(default_factory=lambda: deque(maxlen=MAX_LOG_LINES))
+
+    def public(self) -> dict:
+        return {**vars(self), "logs": list(self.logs)}
 
 
 @dataclass
@@ -168,7 +172,7 @@ class Job:
             "skipped": self.skipped,
             "current": self.current,
             "logs": list(self.logs),
-            "links": [asdict(entry) for entry in self.links],
+            "links": [entry.public() for entry in self.links],
             "failed_links": self.failed_links,
             "error": self.error,
             "output_dir": self.output_dir,
@@ -195,12 +199,15 @@ class _LogCapture:
 
     def __init__(self, job: Job) -> None:
         self.job = job
+        self.entry: LinkEntry | None = None
 
     def write(self, text, scroll_end: bool = True) -> None:  # noqa: D401,FBT001
         message = getattr(text, "plain", None) or str(text)
         message = message.strip()
         if message:
             self.job.logs.append(message)
+            if self.entry is not None:
+                self.entry.logs.append(message)
 
 
 # --------------------------------------------------------------------------- #
@@ -441,7 +448,8 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     xhs.manager.request_client.cookies.update(
                         parse_cookies_txt(options.cookies_txt)
                     )
-                xhs.print.func = _LogCapture(job)
+                capture = _LogCapture(job)
+                xhs.print.func = capture
                 # Neither of these is an XHS(...) parameter, so both are applied
                 # to the live instance. ``time_format`` drives the date fields;
                 # ``downloader.folder`` is the directory files land in, and is
@@ -458,6 +466,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
 
                 for i, token in enumerate(pasted):
                     entry = job.links[i]
+                    capture.entry = entry
                     job.current = token
                     folder = DOWNLOAD_DIR.joinpath(folder_for_link(token))
 
@@ -467,7 +476,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                         job.skipped += 1
                         entry.state = "skipped"
                         entry.detail = f"{folder.name} already has files"
-                        job.logs.append(f"Skipping {token}: {folder.name} already has files")
+                        capture.write(f"Skipping {token}: {folder.name} already has files")
                         job.done += 1
                         continue
 
@@ -482,7 +491,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                             job.failed_links.append(token)
                             entry.state = "failed"
                             entry.detail = await _unresolved_link_detail(xhs, token)
-                            job.logs.append(f"Failed {token}: {entry.detail}")
+                            capture.write(f"Failed {token}: {entry.detail}")
                             job.done += 1
                         else:
                             # Prose pasted alongside the URLs is normal, so drop
@@ -490,7 +499,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                             job.total -= 1
                             entry.state = "ignored"
                             entry.detail = "not a XiaoHongShu link"
-                            job.logs.append(
+                            capture.write(
                                 f"Ignoring {token}: not a XiaoHongShu link"
                             )
                         continue
@@ -500,7 +509,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                     try:
                         result = await xhs.extract(resolved[0], True, None, True)
                     except JSONDecodeError as exc:
-                        job.logs.append(
+                        capture.write(
                             f"Failed {token}: could not parse the page's embedded "
                             "note data. Open the full shared link in your browser "
                             "and check whether the note is available or requires "
@@ -511,7 +520,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                         entry.detail = "page note data could not be parsed"
                         result = []
                     except Exception as exc:  # noqa: BLE001 - surface to the user
-                        job.logs.append(f"Error processing {token}: {exc!r}")
+                        capture.write(f"Error processing {token}: {exc!r}")
                         entry.detail = f"{exc!r}"
                         result = []
 
@@ -543,6 +552,7 @@ async def _run_job(job: Job, options: BatchOptions) -> None:
                         _discard_if_no_media(folder)
                     job.done += 1
 
+                capture.entry = None
                 job.current = ""
 
             if not job.total:
