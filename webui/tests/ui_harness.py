@@ -41,7 +41,8 @@ class El {
   constructor(id) {
     this.id = id; this._html = ""; this._text = ""; this.value = "";
     this.disabled = false; this.checked = false; this.style = {};
-    this.children = []; this._classes = new Set(); this._listeners = {};
+    this.children = []; this.scrollTop = this.scrollHeight = this.clientHeight = 0;
+    this._classes = new Set(); this._listeners = {};
     this.classList = {
       add: (c) => this._classes.add(c),
       remove: (c) => this._classes.delete(c),
@@ -58,11 +59,13 @@ class El {
   }
   set innerHTML(v) {
     this._html = v;
-    const m = /id="([^"]+)"/.exec(v);   // re-register elements recreated via innerHTML
-    if (m) DOM[m[1]] = new El(m[1]);
+    const ids = /id="([^"]+)"/g;
+    let match;
+    while ((match = ids.exec(v))) DOM[match[1]] = new El(match[1]);
     if (v === "") this.children = [];
   }
   get innerHTML() { return this._html; }
+  get rows() { return this._html.match(/<tr/g) || []; }
   // a <select> shows its first <option> until told otherwise
   appendChild(c) { this.children.push(c); if (!this.value && c.value) this.value = c.value; }
 }
@@ -70,7 +73,7 @@ class El {
 const DOM = {};
 for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","startBtn",
                   "links","image_format","video_preference","proxy","progressCard",
-                  "resultBanner","log","barFill","progressTitle","downloadDir",
+                  "resultBanner","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
                   "queueCard","queueBody",
@@ -205,15 +208,29 @@ check("total failure still offers retry", !hidden("failedBox"));
 
 // The queue table shows one row per link, with per-row state.
 done(job({ links: [
-  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", detail: "", files: 5, size: 2048 },
-  { link: "https://xhslink.com/bbb", state: "failed", detail: "error_code=300031", files: 0, size: 0 },
+  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", detail: "", files: 5, size: 2048, logs: ["Saved <image>"] },
+  { link: "https://xhslink.com/bbb", state: "failed", detail: "error_code=300031", files: 0, size: 0, logs: ["Could not resolve"] },
   { link: "hello prose", state: "ignored", detail: "not a XiaoHongShu link", files: 0, size: 0 },
 ]}));
 check("queue shows one row per link", (DOM.queueBody.innerHTML.match(/<tr/g) || []).length === 3);
-check("queue rows carry their state", DOM.queueBody.innerHTML.indexOf("st-failed") !== -1 &&
-                                       DOM.queueBody.innerHTML.indexOf("st-ignored") !== -1);
-check("failed queue row explains itself", DOM.queueBody.innerHTML.indexOf("error_code=300031") !== -1);
-check("done queue row shows file stats", DOM.queueBody.innerHTML.indexOf("5 file(s)") !== -1);
+check("queue rows carry their state", DOM.queueRow1.className === "st-failed" &&
+                                       DOM.queueRow2.className === "st-ignored");
+check("failed queue row explains itself", DOM.queueDetail1.textContent === "error_code=300031");
+check("done queue row shows file stats", DOM.queueDetail0.textContent.indexOf("5 file(s)") !== -1);
+check("each console shows its link's output", DOM.queueLog0.textContent === "Saved <image>" &&
+                                             DOM.queueLog1.textContent === "Could not resolve");
+check("rows without output hide the console", hidden("queueLog2"));
+const consoleEl = DOM.queueLog0;
+consoleEl.scrollHeight = 200;
+consoleEl.clientHeight = 100;
+consoleEl.scrollTop = 20;
+renderQueue({ links: [
+  { state: "done", files: 5, size: 2048, logs: ["Saved <image>", "Another line"] },
+  { state: "failed" },
+  { state: "ignored" },
+]});
+check("poll updates preserve the console and scroll position", DOM.queueLog0 === consoleEl &&
+      consoleEl.scrollTop === 20 && consoleEl.textContent.indexOf("Another line") !== -1);
 check("queue is visible when it has rows", !hidden("queueCard"));
 done(job({}));  // no per-link data -> no queue
 check("queue hides without rows", hidden("queueCard") && DOM.queueBody.innerHTML === "");
