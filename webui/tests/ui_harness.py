@@ -30,7 +30,7 @@ from pathlib import Path
 HTML = Path(__file__).resolve().parent.parent / "index.html"
 script = re.search(r"<script>(.*)</script>", HTML.read_text(), re.S).group(1)
 
-PRELUDE = """
+PRELUDE = r"""
 const out = [];
 function log(...a) { out.push(a.join(" ")); }
 function check(name, cond, extra) {
@@ -62,10 +62,34 @@ class El {
     const ids = /id="([^"]+)"/g;
     let match;
     while ((match = ids.exec(v))) DOM[match[1]] = new El(match[1]);
-    if (v === "") this.children = [];
+    if (this.id === "queueCard") {
+      this.children = [];
+      const sections = /<details[^>]*id="([^"]+)" open>[\s\S]*?<tbody id="([^"]+)">([\s\S]*?)<\/tbody>/g;
+      while ((match = sections.exec(v))) {
+        const section = DOM[match[1]];
+        section.open = true;
+        this.children.push(section);
+        const body = DOM[match[2]];
+        const rows = /<tr[^>]*id="([^"]+)"/g;
+        let row;
+        while ((row = rows.exec(match[3]))) body.insertBefore(DOM[row[1]], null);
+      }
+    } else if (v === "") {
+      this.children = [];
+    }
   }
   get innerHTML() { return this._html; }
-  get rows() { return this._html.match(/<tr/g) || []; }
+  get childElementCount() { return this.children.length; }
+  get rows() { return this.children; }
+  insertBefore(child, reference) {
+    if (child.parentNode) {
+      const siblings = child.parentNode.children;
+      siblings.splice(siblings.indexOf(child), 1);
+    }
+    child.parentNode = this;
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(index, 0, child);
+  }
   // a <select> shows its first <option> until told otherwise
   appendChild(c) { this.children.push(c); if (!this.value && c.value) this.value = c.value; }
 }
@@ -76,7 +100,7 @@ for (const id of ["fieldChips","namePreviewWrap","namePreview","date_format","st
                   "resultBanner","barFill","progressTitle","downloadDir",
                   "stProgress","stSuccess","stSkipped","stFailed","resetBtn","overwrite",
                   "failedBox","failedCount","failedList","retryBtn",
-                  "queueCard","queueBody",
+                  "queueCard",
                   "cookieFile","cookieFileBtn","cookieFileStatus","removeCookiesBtn"]) DOM[id] = new El(id);
 
 // mirror the defaults the markup ships with
@@ -208,11 +232,18 @@ check("total failure still offers retry", !hidden("failedBox"));
 
 // The queue table shows one row per link, with per-row state.
 done(job({ links: [
-  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", detail: "", files: 5, size: 2048, logs: ["Saved <image>"] },
+  { link: "https://www.xiaohongshu.com/explore/aaa", state: "done", updated_at: 2, detail: "", files: 5, size: 2048, logs: ["Saved <image>"] },
   { link: "https://xhslink.com/bbb", state: "failed", detail: "error_code=300031", files: 0, size: 0, logs: ["Could not resolve"] },
   { link: "hello prose", state: "ignored", detail: "not a XiaoHongShu link", files: 0, size: 0 },
+  { link: "https://www.xiaohongshu.com/explore/aaa", state: "working", updated_at: 4 },
+  { link: "https://xhslink.com/ccc", state: "done", updated_at: 3, files: 1, size: 1024 },
 ]}));
-check("queue shows one row per link", (DOM.queueBody.innerHTML.match(/<tr/g) || []).length === 3);
+const groupedRowOrder = () => DOM.queueCard.children.flatMap(section => {
+  const state = section.id.replace("queueGroup-", "");
+  return hidden(section.id) ? [] : [section.id, ...DOM["queueRows-" + state].rows.map(row => row.id)];
+}).join();
+check("rows are grouped and the newest completed link comes first", groupedRowOrder() ===
+      "queueGroup-working,queueRow3,queueGroup-done,queueRow4,queueRow0,queueGroup-failed,queueRow1,queueGroup-ignored,queueRow2");
 check("queue rows carry their state", DOM.queueRow1.className === "st-failed" &&
                                        DOM.queueRow2.className === "st-ignored");
 check("failed queue row explains itself", DOM.queueDetail1.textContent === "error_code=300031");
@@ -224,16 +255,25 @@ const consoleEl = DOM.queueLog0;
 consoleEl.scrollHeight = 200;
 consoleEl.clientHeight = 100;
 consoleEl.scrollTop = 20;
+DOM["queueGroup-done"].open = false;
 renderQueue({ links: [
-  { state: "done", files: 5, size: 2048, logs: ["Saved <image>", "Another line"] },
+  { state: "done", updated_at: 5, files: 5, size: 2048, logs: ["Saved <image>", "Another line"] },
   { state: "failed" },
   { state: "ignored" },
+  { state: "done", updated_at: 6, files: 2, size: 1024 },
+  { state: "done", updated_at: 3, files: 1, size: 1024 },
 ]});
 check("poll updates preserve the console and scroll position", DOM.queueLog0 === consoleEl &&
       consoleEl.scrollTop === 20 && consoleEl.textContent.indexOf("Another line") !== -1);
+check("updated rows move within and between status groups", groupedRowOrder() ===
+      "queueGroup-done,queueRow3,queueRow0,queueRow4,queueGroup-failed,queueRow1,queueGroup-ignored,queueRow2");
+check("expander counts update when a link changes status", DOM["queueCount-done"].textContent === "(3)" &&
+      DOM["queueCount-failed"].textContent === "(1)" && hidden("queueGroup-working"));
+check("polling leaves each expander in its own state", !DOM["queueGroup-done"].open &&
+      DOM["queueGroup-failed"].open);
 check("queue is visible when it has rows", !hidden("queueCard"));
 done(job({}));  // no per-link data -> no queue
-check("queue hides without rows", hidden("queueCard") && DOM.queueBody.innerHTML === "");
+check("queue hides without rows", hidden("queueCard") && DOM.queueCard.innerHTML === "");
 
 // The overwrite toggle reaches the API; the always-on behaviours are sent on.
 DOM.overwrite.checked = true;

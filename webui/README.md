@@ -8,14 +8,15 @@ It is inspired by tools like [dlbunny](https://dlbunny.com/en/xhs) and is built
 directly on top of the existing `source.XHS` engine — no engine code is
 modified. **All feature code lives inside this `webui/` folder.**
 
-The screenshots show a sample five-link batch.
+The screenshots show a sample five-link batch. Each status section can be expanded
+or collapsed independently, and its heading shows the current link count.
 
 ![Early in the batch, one link is saved, one is downloading, and three are waiting](screenshot-progress-early.jpg)
 
 <details>
 <summary>Later progress and finished batch</summary>
 
-![Later in the batch, two links are saved, one is skipped, and another is downloading](screenshot-progress-late.jpg)
+![Later in the batch, Completed is collapsed and still shows a count of two](screenshot-progress-late.jpg)
 
 ![Finished batch with an expired link, its console output, and the retry button](screenshot-finished.jpg)
 
